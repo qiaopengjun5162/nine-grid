@@ -57,8 +57,8 @@ facts-check-full:
 features-check:
     bash scripts/check-features.sh
 
-# 前端冒烟：真浏览器走一遍介绍页 / 对局页 / 错误态 / 功能闸门（需要服务已在跑）
 # 首次使用先 `npm ci --prefix tests/web`；失败截图落在 tests/web/artifacts/
+# 前端冒烟：真浏览器走一遍介绍页 / 对局页 / 错误态 / 功能闸门（需要服务在跑）
 web-check:
     node scripts/web-check.mjs
 

@@ -1,0 +1,4 @@
+# typos 拼写检查的白名单：只放项目专有词，不要为了让检查通过而批量加词。
+[default.extend-words]
+NineGrid = "NineGrid"
+anchor = "anchor"

@@ -180,6 +180,17 @@ impl Board {
     }
 
     /// 转换成存储层的定长编码（`from_codes` 的逆操作）
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use nine_grid_core::{Board, Mark};
+    /// let board = Board::from_codes(&[1, 0, 2, 0, 0, 0, 0, 0, 0]).unwrap();
+    /// assert_eq!(board.get(0), Some(Mark::O));
+    /// assert_eq!(board.get(1), None);
+    /// assert_eq!(board.to_codes(), [1, 0, 2, 0, 0, 0, 0, 0, 0]);
+    /// assert!(Board::from_codes(&[9, 0, 0, 0, 0, 0, 0, 0, 0]).is_err());
+    /// ```
     #[must_use]
     pub fn to_codes(&self) -> [u8; CELLS] {
         let mut codes = [0; CELLS];
@@ -354,6 +365,17 @@ impl Game {
     ///
     /// 这是整个项目的核心约定：**棋谱是唯一真相，棋盘是投影**。
     /// 数据库只存 `(mark, position)` 序列，任何时候都能重算出局面。
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use nine_grid_core::{Game, GameState, Mark};
+    /// // O 走 0/1/2 竖线获胜；空棋谱重放出来是一局等待中的棋
+    /// let game = Game::replay(&[(Mark::O, 0), (Mark::X, 3), (Mark::O, 1),
+    ///                           (Mark::X, 4), (Mark::O, 2)]).unwrap();
+    /// assert_eq!(game.state(), GameState::OWon);
+    /// assert_eq!(Game::replay(&[]).unwrap().state(), GameState::Waiting);
+    /// ```
     pub fn replay(moves: &[(Mark, u8)]) -> Result<Self, RuleError> {
         Self::replay_with(moves, !moves.is_empty())
     }
@@ -424,6 +446,22 @@ impl Game {
     }
 
     /// 落子。所有规则校验都在这里，调用方没有绕过余地。
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use nine_grid_core::{Game, GameState, Mark, RuleError};
+    /// let mut game = Game::waiting();
+    /// game.start().unwrap();
+    ///
+    /// // 越界、非本人回合、终局后再落子，都走同一个错误出口
+    /// assert_eq!(game.apply(Mark::O, 9), Err(RuleError::OutOfRange));
+    /// game.apply(Mark::X, 0).unwrap_err(); // 轮到 O，不是 X
+    ///
+    /// game.apply(Mark::O, 0).unwrap();
+    /// assert_eq!(game.turn(), Mark::X);
+    /// assert_eq!(game.plies(), 1);
+    /// ```
     pub fn apply(&mut self, mark: Mark, position: u8) -> Result<(), RuleError> {
         let index = usize::from(position);
         if index >= CELLS {
@@ -467,6 +505,17 @@ impl Game {
     ///
     /// 存在的意义是让 AI / 前端预览**不必自己复制一份规则**：
     /// 它走的还是 [`Self::apply`] 这条唯一校验路径，所以试算结果不可能比正式落子更宽松。
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use nine_grid_core::{Game, Mark};
+    /// let mut game = Game::waiting();
+    /// game.start().unwrap();
+    /// let preview = game.after(Mark::O, 4).unwrap();
+    /// assert_eq!(preview.plies(), 1);
+    /// assert_eq!(game.plies(), 0); // 原局面没被改动
+    /// ```
     pub fn after(&self, mark: Mark, position: u8) -> Result<Self, RuleError> {
         let mut next = self.clone();
         next.apply(mark, position)?;

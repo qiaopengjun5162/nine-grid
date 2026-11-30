@@ -14,30 +14,41 @@ use std::{
 
 use nine_grid_core::GameState;
 use serde::Serialize;
-use sqlx::PgPool;
 use tokio::sync::broadcast;
 
-use crate::ratelimit::RateLimiter;
+use crate::{ratelimit::RateLimiter, store::GameStore};
 
 /// 每个频道的缓冲条数。一局最多 9 手，32 足够宽松；
 /// 观战端偶尔卡一下积压几条也能追上，超出才报 Lagged（handler 里跳过）。
 const CHANNEL_CAPACITY: usize = 32;
 
-/// axum 的共享状态：数据库连接池 + 事件总线 + 写接口限流器。
-/// 用 `Arc` 包住总线，是因为 axum 会 clone 整个 state 给每个请求。
-#[derive(Debug, Clone)]
+/// axum 的共享状态：对局存储 + 事件总线 + 写接口限流器。
+///
+/// 存储是 `Arc<dyn GameStore>` 而不是钉死的 `PgPool`：生产注入 [`PgStore`](crate::store::PgStore)，
+/// 测试注入 [`InMemoryStore`](crate::store::InMemoryStore)，路由行为完全一致。
+/// 总线和限流器同样用 `Arc`，因为 axum 会 clone 整个 state 给每个请求。
+#[derive(Clone)]
 pub struct AppState {
-    pub pool: PgPool,
+    pub store: Arc<dyn GameStore>,
     bus: Arc<EventBus>,
     /// `None` 表示限流关闭（`RATE_LIMIT_PER_MIN=0`），给压测和本地调试留口子
     pub limiter: Option<Arc<RateLimiter>>,
 }
 
+impl std::fmt::Debug for AppState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppState")
+            .field("bus", &self.bus)
+            .field("limiter", &self.limiter)
+            .finish_non_exhaustive()
+    }
+}
+
 impl AppState {
     #[must_use]
-    pub fn new(pool: PgPool, limiter: Option<Arc<RateLimiter>>) -> Self {
+    pub fn new(store: Arc<dyn GameStore>, limiter: Option<Arc<RateLimiter>>) -> Self {
         Self {
-            pool,
+            store,
             bus: Arc::new(EventBus::default()),
             limiter,
         }

@@ -138,7 +138,7 @@ struct ReplayView {
 }
 
 async fn healthz(State(app): State<AppState>) -> Result<Json<Value>, AppError> {
-    sqlx::query("select 1").execute(&app.pool).await?;
+    app.store.health().await?;
     Ok(Json(json!({ "status": "ok" })))
 }
 
@@ -146,8 +146,7 @@ async fn create_game(
     State(app): State<AppState>,
     Json(req): Json<CreateGameRequest>,
 ) -> Result<(StatusCode, Json<GameView>), AppError> {
-    let (game, seat_token) =
-        db::create_game(&app.pool, req.player_id, req.handle.as_deref()).await?;
+    let (game, seat_token) = app.store.create_game(req.player_id, req.handle.as_deref()).await?;
     let you = game.mark_of(req.player_id);
     Ok((
         StatusCode::CREATED,
@@ -166,7 +165,7 @@ async fn join_game(
 ) -> Result<Json<GameView>, AppError> {
     let code = normalize_code(&code)?;
     let (game, seat_token) =
-        db::join_game(&app.pool, &code, req.player_id, req.handle.as_deref()).await?;
+        app.store.join_game(&code, req.player_id, req.handle.as_deref()).await?;
     publish_move(&app, &game);
     let you = game.mark_of(req.player_id);
     Ok(Json(GameView {
@@ -186,14 +185,15 @@ async fn seat_bot(
     Json(req): Json<SeatBotRequest>,
 ) -> Result<Json<GameView>, AppError> {
     let code = normalize_code(&code)?;
-    let game = db::seat_bot(
-        &app.pool,
-        &code,
-        req.player_id,
-        req.difficulty,
-        req.seat_token.as_deref(),
-    )
-    .await?;
+    let game = app
+        .store
+        .seat_bot(
+            &code,
+            req.player_id,
+            req.difficulty,
+            req.seat_token.as_deref(),
+        )
+        .await?;
     publish_move(&app, &game);
     let you = game.mark_of(req.player_id);
     Ok(Json(GameView {
@@ -209,7 +209,7 @@ async fn get_game(
     Query(query): Query<ViewQuery>,
 ) -> Result<Json<GameView>, AppError> {
     let code = normalize_code(&code)?;
-    let game = db::snapshot(&app.pool, &code).await?;
+    let game = app.store.snapshot(&code).await?;
     let you = query.player_id.and_then(|id| game.mark_of(id));
     Ok(Json(GameView {
         you,
@@ -224,15 +224,16 @@ async fn play_move(
     Json(req): Json<PlayRequest>,
 ) -> Result<Json<GameView>, AppError> {
     let code = normalize_code(&code)?;
-    let game = db::play(
-        &app.pool,
-        &code,
-        req.player_id,
-        req.position,
-        req.version,
-        req.seat_token.as_deref(),
-    )
-    .await?;
+    let game = app
+        .store
+        .play(
+            &code,
+            req.player_id,
+            req.position,
+            req.version,
+            req.seat_token.as_deref(),
+        )
+        .await?;
     publish_move(&app, &game);
     let you = game.mark_of(req.player_id);
     Ok(Json(GameView {
@@ -249,7 +250,7 @@ async fn replay(
     Path(code): Path<String>,
 ) -> Result<Json<ReplayView>, AppError> {
     let code = normalize_code(&code)?;
-    let game = db::snapshot(&app.pool, &code).await?;
+    let game = app.store.snapshot(&code).await?;
     Ok(Json(ReplayView {
         code: game.code,
         state: game.state.as_str(),
@@ -268,7 +269,7 @@ async fn game_events(
 ) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
     let code = normalize_code(&code)?;
     // 房间不存在直接 404，而不是开一个永远没数据的流
-    let _ = db::snapshot(&app.pool, &code).await?;
+    let _ = app.store.snapshot(&code).await?;
 
     let mut rx = app.subscribe(&code);
     let stream = async_stream::stream! {
@@ -317,7 +318,7 @@ fn event_to_sse(event: GameEvent) -> Event {
 ///
 /// `min_games` 一并返回，前端才能把「还没人满 5 局」和「一局都没下过」区分开。
 async fn leaderboard(State(app): State<AppState>) -> Result<Json<Value>, AppError> {
-    let entries = db::leaderboard(&app.pool).await?;
+    let entries = app.store.leaderboard().await?;
     Ok(Json(json!({
         "entries": entries,
         "min_games": db::MIN_RANKED_GAMES,

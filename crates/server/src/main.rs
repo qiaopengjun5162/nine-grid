@@ -1,15 +1,10 @@
-mod api;
-mod config;
-mod db;
-mod error;
-mod events;
-mod ratelimit;
+//! 九宫棋服务进程：只负责启动、日志、优雅退出。
+//! 路由与状态在 lib.rs 里，测试可以直接 import，不必起进程。
 
-use std::{net::SocketAddr, path::PathBuf, sync::Arc};
+use std::{net::SocketAddr, sync::Arc};
 
 use anyhow::Context;
-
-use crate::{config::Config, events::AppState};
+use nine_grid_server::{Config, PgStore, api, db, events::AppState, ratelimit, resolve_static_dir};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -42,7 +37,10 @@ async fn main() -> anyhow::Result<()> {
         None => tracing::warn!("写接口限流已关闭（RATE_LIMIT_PER_MIN=0）"),
     }
 
-    let app = api::router(AppState::new(pool, limiter), static_dir);
+    let app = api::router(
+        AppState::new(Arc::new(PgStore::new(pool)), limiter),
+        static_dir,
+    );
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     tracing::info!("打开 http://{} 就能开始下棋", config.bind_addr);
 
@@ -61,29 +59,4 @@ async fn shutdown_signal() {
         tracing::error!(error = %err, "监听退出信号失败");
     }
     tracing::info!("收到退出信号，正在关闭");
-}
-
-/// 前端文件从哪读。按优先级：
-///
-/// 1. `STATIC_DIR` 环境变量 —— 部署时想放哪就放哪；
-/// 2. **可执行文件旁边的 `static/`** —— 发布包解压即用，不依赖编译期路径；
-/// 3. 源码目录下的 `crates/server/static` —— `cargo run` 开发时用。
-///
-/// 第 2 条是刻意加的：`env!("CARGO_MANIFEST_DIR")` 是**编译时**的绝对路径，
-/// 在 CI 机器上是 `/home/runner/work/...`，原样搬到发布包里就会指到不存在的目录。
-fn resolve_static_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("STATIC_DIR") {
-        return PathBuf::from(dir);
-    }
-
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(parent) = exe.parent()
-    {
-        let beside_exe = parent.join("static");
-        if beside_exe.join("index.html").is_file() {
-            return beside_exe;
-        }
-    }
-
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("static")
 }

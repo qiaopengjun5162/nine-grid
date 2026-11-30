@@ -1,0 +1,53 @@
+# 把 CI 门禁前移到提交时：让"红 CI"变成"红 commit"。
+# 命令与 .github/workflows/ci.yml 保持一致；本地没装对应工具时给出提示，不阻断提交。
+fail_fast: false
+
+repos:
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt --check
+        entry: bash -c 'cargo fmt --all -- --check'
+        language: system
+        pass_filenames: false
+        types: [rust]
+
+      - id: taplo-fmt
+        name: taplo fmt --check
+        entry: bash -c 'if command -v taplo >/dev/null 2>&1; then taplo fmt --check; else echo "taplo 未安装，跳过（CI 会检查）"; fi'
+        language: system
+        pass_filenames: false
+        files: \.toml$
+
+      - id: cargo-clippy
+        name: cargo clippy -D warnings
+        entry: bash -c 'cargo clippy --all-targets --all-features --tests --benches -- -D warnings'
+        language: system
+        pass_filenames: false
+        types: [rust]
+
+      - id: cargo-test
+        name: cargo test
+        entry: bash -c 'cargo test --workspace'
+        language: system
+        pass_filenames: false
+        types: [rust]
+
+      - id: cargo-deny
+        name: cargo deny check
+        entry: bash -c 'if command -v cargo-deny >/dev/null 2>&1; then cargo deny check; else echo "cargo-deny 未安装，跳过（CI 的 audit job 会检查）"; fi'
+        language: system
+        pass_filenames: false
+        files: (Cargo\.toml|Cargo\.lock|deny\.toml)$
+
+      - id: typos
+        name: typos
+        entry: bash -c 'if command -v typos >/dev/null 2>&1; then typos; else echo "typos 未安装，跳过"; fi'
+        language: system
+        pass_filenames: false
+
+      - id: check-merge-conflict
+        name: check merge conflict markers
+        entry: bash -c 'if git grep -nE "^(<<<<<<<|=======|>>>>>>>)" -- . ":!*.lock" >/dev/null; then git grep -nE "^(<<<<<<<|=======|>>>>>>>)" -- . ":!*.lock"; exit 1; fi'
+        language: system
+        pass_filenames: false

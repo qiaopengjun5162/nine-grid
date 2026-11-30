@@ -10,8 +10,8 @@
   <meta property="og:title" content="九宫棋 · 一个可以被验证的棋">
   <meta property="og:description" content="三个子连线就赢。这次，规则也能被证明：61 项测试、21 条定理、19683 个棋盘穷举，一条命令就能自己跑。">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236b4e35'/%3E%3Cg stroke='%23e3c396' stroke-width='2' opacity='0.85'%3E%3Cpath d='M22 10v44M42 10v44M10 22h44M10 42h44'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='6' fill='none' stroke='%23e3c396' stroke-width='3'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/landing.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./landing.css">
   <script>
     try {
       var t = localStorage.getItem("ninegrid-theme");
@@ -30,7 +30,7 @@
 
   <header class="site-head">
     <div class="wrap head-inner">
-      <a class="brand" href="/">
+      <a class="brand" href="./">
         <span class="lg-seal" aria-hidden="true">九</span>
         <span>
           <b>九宫棋</b><br>
@@ -42,7 +42,8 @@
         <a href="#proof">凭什么可信</a>
         <a href="#how">怎么玩</a>
         <a href="#start">入口</a>
-        <a class="strong" href="/play.html">开一局</a>
+        <a class="strong" href="./play.html" data-when-live>开一局</a>
+        <a class="strong" href="./chain.html" data-when-static hidden>链上对局</a>
       </nav>
     </div>
   </header>
@@ -57,9 +58,10 @@
           谁赢由这份代码算，页面只负责把结果画出来。
         </p>
         <div class="cta-row">
-          <a class="btn btn-solid" href="/play.html">开一局</a>
-          <a class="btn btn-line" href="/chain.html">看链上对局</a>
-          <a class="text-link" href="/showcase.html">先读 12 页介绍 →</a>
+          <a class="btn btn-solid" href="./play.html" data-when-live>开一局</a>
+          <a class="btn btn-solid" href="./chain.html" data-when-static hidden>看链上对局</a>
+          <a class="btn btn-line" href="./chain.html" data-when-live>看链上对局</a>
+          <a class="text-link" href="./showcase.html">先读 12 页介绍 →</a>
         </div>
       </div>
 
@@ -178,7 +180,7 @@
           <div class="step reveal">
             <span class="n">01</span>
             <h4>打开对局页</h4>
-            <p>直接进 /play.html，不需要注册。想先练手就选一档机器人。</p>
+            <p>直接进对局页，不需要注册。想先练手就选一档机器人。</p>
           </div>
           <div class="step reveal">
             <span class="n">02</span>
@@ -205,19 +207,28 @@
         <h2>两个入口，按你手头的条件选</h2>
 
         <div class="entries">
-          <a class="entry dark" href="/play.html">
+          <a class="entry dark" href="./play.html" data-when-live>
             <span class="tag">入口一 · 现在就能玩</span>
             <h3>本地版</h3>
             <p>不用钱包，不用注册。服务端裁决每一手，战绩榜只统计真人对真人。</p>
             <span class="go">开一局 →</span>
           </a>
-          <a class="entry" href="/chain.html">
+          <a class="entry dark" href="https://github.com/qiaopengjun5162/nine-grid#五跑起来" data-when-static hidden>
+            <span class="tag">入口一 · 需自部署</span>
+            <h3>本地版</h3>
+            <p>这一页是纯静态托管，没有后端。本地版需要一台能跑 Docker 的机器：<code>docker compose up</code> 一条命令。</p>
+            <span class="go">看部署说明 →</span>
+          </a>
+          <a class="entry" href="./chain.html">
             <span class="tag">入口二 · Devnet</span>
             <h3>链上版</h3>
             <p>需要钱包（Phantom / Solflare / Backpack）。棋谱公开可查，认输和超时都是链上指令。</p>
             <span class="go">连钱包 →</span>
           </a>
         </div>
+        <p class="static-note" data-when-static hidden>
+          当前页面由 GitHub Pages 托管，只发布不依赖后端的页面。想在本地玩，克隆仓库后跑 <code>just up</code>。
+        </p>
       </div>
     </section>
   </main>
@@ -229,15 +240,15 @@
         <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/README.md">README</a>
         <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/docs/AUDIT.md">审计报告</a>
         <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/docs/DEMO.md">演示手册</a>
-        <a href="/showcase.html">12 页介绍</a>
-        <a href="/chain-archive.html">链上棋谱馆</a>
-        <a href="/watch.html">观战</a>
+        <a href="./showcase.html">12 页介绍</a>
+        <a href="./chain-archive.html">链上棋谱馆</a>
+        <a href="./watch.html" data-when-live>观战</a>
       </div>
       <p>九宫棋 · Nine Grid · Rust + Axum + PostgreSQL + Anchor · MIT</p>
     </div>
   </footer>
 
-  <script src="/theme.js"></script>
-  <script src="/landing.js" defer></script>
+  <script src="./theme.js"></script>
+  <script src="./landing.js" defer></script>
 </body>
 </html>

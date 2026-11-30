@@ -1,8 +1,9 @@
 name: Pages
 
-# 把链上版前端发布到 GitHub Pages。
-# 只发布纯静态、无需后端的页面（链上对局 / 链上棋谱馆 / 项目介绍页）；
-# 主页与观战页依赖后端 API，在纯静态托管上跑不了，所以不发布（页面里的链接在 Pages 上会自动隐藏）。
+# 把纯静态前端发布到 GitHub Pages。
+# 根路径是项目介绍页；链上对局 / 链上棋谱馆 / 展示稿都是静态的，一起发布。
+# 本地版对局与观战依赖后端 API，在纯静态托管上跑不了 —— 介绍页会探测 /healthz，
+# 没有后端时把「开一局」换成「需自部署」说明，不留死链。
 #
 # 发布后地址：https://<用户名>.github.io/nine-grid/
 
@@ -10,6 +11,10 @@ on:
   push:
     branches: [main]
     paths:
+      - "crates/server/static/index.html"
+      - "crates/server/static/landing.css"
+      - "crates/server/static/landing.js"
+      - "crates/server/static/facts.json"
       - "crates/server/static/chain.html"
       - "crates/server/static/chain.js"
       - "crates/server/static/chain-archive.html"
@@ -43,19 +48,33 @@ jobs:
           set -euo pipefail
           SRC=crates/server/static
           mkdir -p _site/chain _site/vendor
-          # chain.html 同时作为首页，这样 /nine-grid/ 直接就是链上版
-          cp "$SRC/chain.html" _site/index.html
-          cp "$SRC/chain.html" _site/chain.html
-          cp "$SRC/chain.js"   _site/chain.js
+          # 根是介绍页；链上版保留 /chain.html 供介绍页跳转
+          cp "$SRC/index.html"  _site/index.html
+          cp "$SRC/landing.css" _site/landing.css
+          cp "$SRC/landing.js"  _site/landing.js
+          cp "$SRC/facts.json"  _site/facts.json
+          cp "$SRC/chain.html"  _site/chain.html
+          cp "$SRC/chain.js"    _site/chain.js
           cp "$SRC/chain-archive.html" _site/chain-archive.html
           cp "$SRC/chain-archive.js"   _site/chain-archive.js
-          cp "$SRC/style.css"  _site/style.css
-          cp "$SRC/theme.js"   _site/theme.js
+          cp "$SRC/style.css"   _site/style.css
+          cp "$SRC/theme.js"    _site/theme.js
           cp "$SRC/showcase.html" _site/showcase.html
           cp "$SRC/chain/idl.json" _site/chain/idl.json
           cp "$SRC/vendor/"*.mjs _site/vendor/
+
           echo "发布文件："
           find _site -type f | sort
+
+          # 防「job 绿了但线上 404」：把根页面引用的每个本地资源都核对一遍
+          missing=0
+          for f in style.css landing.css landing.js facts.json chain.html chain-archive.html showcase.html theme.js chain/idl.json; do
+            if [ ! -f "_site/$f" ]; then
+              echo "::error::index.html 引用了 $f，但 _site 里没有"
+              missing=1
+            fi
+          done
+          exit $missing
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

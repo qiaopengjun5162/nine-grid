@@ -25,6 +25,8 @@
 | D-17 | 学习 tyrchen 项目后，移植"制度"而非"规模" | 其 README/CI 普遍弱于本项目；只抄 AGENTS.md、pre-commit、配置校验、可测试性 | 本次调研（2026-11-29） |
 | D-18 | 首页改为介绍页，对局移到 `/play.html` | 原来首页直接进大厅，第一次来的人看不出"这是什么"；备选是把说明塞进大厅顶部，会被直接跳过 | `crates/server/static/index.html`、`play.html`（2026-11-30） |
 | D-19 | 介绍页上的数字只写一份：`static/facts.json`，用 `scripts/check-facts.sh` 对账 | 借鉴"制品即代码"的单一真相：此前测试数在 README、showcase、DEMO 各写一份，已经漂移过（44/45、11/15） | `static/facts.json`、`scripts/check-facts.sh`、`Justfile` |
+| D-20 | GitHub Pages 的根改成介绍页；没有后端时把「开一局」换成「需自部署」说明 | 纯静态托管跑不了对局 API，留着入口等于给 404；备选是 Pages 仍以链上版为首页，但第一次来的人同样看不懂那是什么 | `.github/workflows/pages.yml`、`static/landing.js`（2026-11-30） |
+| D-21 | 首次访问先给 30 秒引导，昵称只作战绩榜显示名 | 原来打开就是大厅，只能靠猜；昵称不参与身份判断，改名字不换座位、不继承战绩 | `static/play.html`、`static/app.js`（2026-11-30） |
 
 ## 新增决策模板
 

@@ -605,3 +605,29 @@ body.landing {
     font-size: 26px;
   }
 }
+
+/* ── 静态托管（GitHub Pages）降级 ──
+ * 同一份 HTML 跑在两种地方：有后端时显示「开一局」，
+ * 没有后端时换成一个说得清楚的入口，而不是给个 404 链接。 */
+.landing [hidden] {
+  display: none !important;
+}
+
+.entry code,
+.static-note code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(127, 106, 79, 0.16);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.entry.dark code {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.static-note {
+  margin: 18px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}

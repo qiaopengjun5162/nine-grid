@@ -44,7 +44,39 @@
       </nav>
     </header>
 
+    <section id="welcome" class="panel welcome hidden" aria-labelledby="welcome-title">
+      <p class="welcome-kicker">第一次来 · 30 秒</p>
+      <h2 id="welcome-title">三个子连线就赢</h2>
+      <p class="welcome-lede">
+        O 先手、X 后手，轮流落子。横、竖、斜任意一线连成三个即胜；九格下满还没连线就是和棋。
+        不用注册，也不用钱包。
+      </p>
+      <ol class="welcome-rules">
+        <li><b>先占中心</b><span>中心格参与四条连线，一处四用。</span></li>
+        <li><b>再抢角</b><span>角格三条连线，边格只有两条。</span></li>
+        <li><b>先堵再想</b><span>对手已有两子成线，堵是唯一正解。</span></li>
+      </ol>
+      <form id="welcome-form" class="welcome-form">
+        <label for="welcome-name">给自己起个名字<span>战绩榜上显示，可以留空</span></label>
+        <div class="welcome-row">
+          <input id="welcome-name" maxlength="12" autocomplete="nickname" placeholder="例如：老张">
+          <button type="submit" class="primary">保存</button>
+        </div>
+      </form>
+      <div class="welcome-actions">
+        <button id="welcome-bot" class="primary" type="button">和机器人下一盘</button>
+        <button id="welcome-create" class="ghost" type="button">建局邀请朋友</button>
+        <button id="welcome-skip" class="link-btn" type="button">先看看大厅</button>
+      </div>
+    </section>
+
     <section id="lobby" class="panel hidden">
+      <p class="player-chip" id="player-chip" hidden>
+        你是 <b id="player-name">—</b>
+        <button id="rename-btn" class="link-btn" type="button">改名</button>
+      </p>
+      <p id="lobby-error" class="lobby-error hidden" role="alert"></p>
+
       <div class="ornament" aria-hidden="true">
         <div class="mini-board">
           <i class="mini-cell"></i><i class="mini-cell o"></i><i class="mini-cell"></i>

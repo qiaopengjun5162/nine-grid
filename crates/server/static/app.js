@@ -3,6 +3,8 @@
 // 唯一涉及规则的代码是下面的 WIN_LINES，它只用来给获胜的三格加高亮，纯装饰。
 
 const PLAYER_KEY = "nine-grid-player-id";
+const HANDLE_KEY = "nine-grid-handle";
+const SEEN_KEY = "nine-grid-welcomed";
 const SOUND_KEY = "nine-grid-sound";
 const WIN_LINES = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8],
@@ -11,6 +13,16 @@ const WIN_LINES = [
 ];
 
 const ui = {
+  welcome: document.getElementById("welcome"),
+  welcomeForm: document.getElementById("welcome-form"),
+  welcomeName: document.getElementById("welcome-name"),
+  welcomeBot: document.getElementById("welcome-bot"),
+  welcomeCreate: document.getElementById("welcome-create"),
+  welcomeSkip: document.getElementById("welcome-skip"),
+  playerChip: document.getElementById("player-chip"),
+  playerName: document.getElementById("player-name"),
+  renameBtn: document.getElementById("rename-btn"),
+  lobbyError: document.getElementById("lobby-error"),
   lobby: document.getElementById("lobby"),
   game: document.getElementById("game"),
   createBtn: document.getElementById("create-btn"),
@@ -86,12 +98,43 @@ function fallbackId() {
   return "p-" + Math.random().toString(16).slice(2) + Date.now().toString(16);
 }
 
+// ── 昵称 ──
+// 只用于战绩榜显示，不参与身份判断：改个名字不会换座位，也不会继承别人的战绩。
+// 留空就退回用 player_id 前几位，和以前一样。
+function getHandle() {
+  try {
+    return (localStorage.getItem(HANDLE_KEY) || "").trim().slice(0, 12);
+  } catch {
+    return "";
+  }
+}
+
+function setHandle(name) {
+  const clean = (name || "").trim().slice(0, 12);
+  try {
+    if (clean) localStorage.setItem(HANDLE_KEY, clean);
+    else localStorage.removeItem(HANDLE_KEY);
+  } catch {
+    // 隐私模式：这一局照常能下，只是名字记不住
+  }
+  return clean;
+}
+
 async function api(path, { method = "GET", body } = {}) {
-  const res = await fetch(path, {
-    method,
-    headers: body ? { "content-type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body ? { "content-type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // fetch 只在网络层失败时 reject：断网、服务没起、被墙都落在这里。
+    // 不给用户看 "Failed to fetch"，直接说该做什么。
+    const err = new Error("连不上服务器：检查网络，或确认本地服务已经启动");
+    err.code = "network";
+    throw err;
+  }
   let data = null;
   try {
     data = await res.json();
@@ -313,6 +356,7 @@ function render(view) {
   const previous = state.view;
   state.view = view;
   ui.lobby.classList.add("hidden");
+  if (ui.welcome) ui.welcome.classList.add("hidden");
   ui.game.classList.remove("hidden");
   ui.roomCode.textContent = view.code;
   document.title = `${view.code} · 九宫棋`;
@@ -495,7 +539,7 @@ async function createGame() {
   try {
     const view = await api("/api/games", {
       method: "POST",
-      body: { player_id: state.playerId },
+      body: { player_id: state.playerId, handle: getHandle() || undefined },
     });
     state.room = view.code;
     state.renderedPlies = 0;
@@ -517,7 +561,7 @@ async function createBotGame() {
   try {
     const created = await api("/api/games", {
       method: "POST",
-      body: { player_id: state.playerId },
+      body: { player_id: state.playerId, handle: getHandle() || undefined },
     });
     state.room = created.code;
     state.renderedPlies = 0;
@@ -567,12 +611,13 @@ async function openRoom(code) {
     if (!view.you && view.state === "waiting") {
       view = await api(`/api/games/${encodeURIComponent(code)}/join`, {
         method: "POST",
-        body: { player_id: state.playerId },
+        body: { player_id: state.playerId, handle: getHandle() || undefined },
       });
       rememberSeat(view.code, view.seat_token);
       toast("已入座，你执 X");
     }
     history.replaceState(null, "", `?room=${view.code}`);
+    clearLobbyError();
     render(view);
     startPolling();
   } catch (err) {
@@ -580,14 +625,83 @@ async function openRoom(code) {
     state.room = null;
     showLobby();
     ui.codeInput.value = code;
-    toast(err.message);
+    showLobbyError(code, err);
   }
+}
+
+// ── 大厅里的错误提示 ──
+// toast 两秒就消失，用户回头找不着原因。房间码错误、服务器连不上
+// 这类「他需要做点什么」的错误，留在大厅里，直到下次成功。
+function showLobbyError(code, err) {
+  if (!ui.lobbyError) return;
+  let message;
+  if (err.code === "network") {
+    message = "连不上服务器。本地版要先启动服务（just up，或 cargo run -p nine-grid-server）；只想看链上的话，去「链上对局」。";
+  } else if (err.status === 404) {
+    message = `房间码 ${code} 不存在。检查六位码有没有输错，或让房主重新发一次邀请链接。`;
+  } else if (err.status === 429) {
+    message = "操作太频繁，等几秒再试。";
+  } else {
+    message = err.message;
+  }
+  ui.lobbyError.textContent = message;
+  ui.lobbyError.classList.remove("hidden");
+}
+
+function clearLobbyError() {
+  if (!ui.lobbyError) return;
+  ui.lobbyError.classList.add("hidden");
+  ui.lobbyError.textContent = "";
 }
 
 function showLobby() {
   ui.game.classList.add("hidden");
   ui.lobby.classList.remove("hidden");
+  if (ui.welcome) ui.welcome.classList.add("hidden");
   document.title = "九宫棋 · Nine Grid";
+}
+
+// ── 首访引导 ──
+// 第一次打开的人看到的是「这是什么 + 从哪开始」，不是一排按钮。
+// 名字只是战绩榜的显示名，跳过也不影响下棋。
+function syncPlayerChip() {
+  if (!ui.playerChip) return;
+  const name = getHandle();
+  ui.playerChip.hidden = !name;
+  if (name && ui.playerName) ui.playerName.textContent = name;
+}
+
+function showWelcome(mode) {
+  if (!ui.welcome) return;
+  ui.lobby.classList.add("hidden");
+  ui.game.classList.add("hidden");
+  ui.welcome.classList.remove("hidden");
+  ui.welcome.classList.toggle("rename", mode === "rename");
+  if (ui.welcomeName) {
+    ui.welcomeName.value = getHandle();
+    setTimeout(() => ui.welcomeName.focus(), 60);
+  }
+  document.title = mode === "rename" ? "改个名字 · 九宫棋" : "先认识一下 · 九宫棋";
+}
+
+function saveHandleFromInput() {
+  const name = setHandle(ui.welcomeName ? ui.welcomeName.value : "");
+  if (ui.welcomeName) ui.welcomeName.value = name;
+  try {
+    localStorage.setItem(SEEN_KEY, "1");
+  } catch {
+    // 记不住也没关系，下次再看一遍引导
+  }
+  syncPlayerChip();
+  return name;
+}
+
+function hasSeenWelcome() {
+  try {
+    return localStorage.getItem(SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 // ── 战绩榜：只统计真人对真人，数据来自 /api/leaderboard ──
@@ -674,19 +788,53 @@ async function boot() {
   ui.joinForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const code = ui.codeInput.value.trim().toUpperCase();
+    clearLobbyError();
     if (code.length !== 6) {
-      toast("房间码是六位");
+      showLobbyError(code, { message: "房间码是六位，例如 ABCD12。" });
       return;
     }
     openRoom(code);
   });
   ui.codeInput.addEventListener("input", () => {
     ui.codeInput.value = ui.codeInput.value.toUpperCase();
+    clearLobbyError();
   });
+
+  // ── 首访引导 ──
+  if (ui.welcomeForm) {
+    ui.welcomeForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      saveHandleFromInput();
+      if (ui.welcome.classList.contains("rename")) {
+        showLobby();
+        toast(getHandle() ? "名字已更新" : "已清空，战绩榜会显示编号");
+        return;
+      }
+      showLobby();
+    });
+  }
+  ui.welcomeBot?.addEventListener("click", () => {
+    saveHandleFromInput();
+    showLobby();
+    createBotGame();
+  });
+  ui.welcomeCreate?.addEventListener("click", () => {
+    saveHandleFromInput();
+    showLobby();
+    createGame();
+  });
+  ui.welcomeSkip?.addEventListener("click", () => {
+    saveHandleFromInput();
+    showLobby();
+  });
+  ui.renameBtn?.addEventListener("click", () => showWelcome("rename"));
 
   const room = new URLSearchParams(location.search).get("room");
   if (!room) {
-    showLobby();
+    syncPlayerChip();
+    // 名字还没有 = 第一次来，先讲清楚再进大厅；有名字就直接开
+    if (getHandle() || hasSeenWelcome()) showLobby();
+    else showWelcome("intro");
     return;
   }
   await openRoom(room.trim().toUpperCase());

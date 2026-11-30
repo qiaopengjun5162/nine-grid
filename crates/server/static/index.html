@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#efe4d0">
+  <title>九宫棋 · 一个可以被验证的棋</title>
+  <meta name="description" content="九宫棋是一个示范项目：同一份 Rust 规则代码，同时跑在网页、机器人和 Solana 链上。规则只有一份，谁赢由它算。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="九宫棋 · 一个可以被验证的棋">
+  <meta property="og:description" content="三个子连线就赢。这次，规则也能被证明：61 项测试、21 条定理、19683 个棋盘穷举，一条命令就能自己跑。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236b4e35'/%3E%3Cg stroke='%23e3c396' stroke-width='2' opacity='0.85'%3E%3Cpath d='M22 10v44M42 10v44M10 22h44M10 42h44'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='6' fill='none' stroke='%23e3c396' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/landing.css">
+  <script>
+    try {
+      var t = localStorage.getItem("ninegrid-theme");
+      if (t === "cosmos" || t === "classic") {
+        document.documentElement.setAttribute("data-theme", t);
+      }
+    } catch (e) { /* 隐私模式下忽略 */ }
+  </script>
+</head>
+<body class="landing">
+  <div class="ambient" aria-hidden="true">
+    <span class="glow glow-a"></span>
+    <span class="glow glow-b"></span>
+    <span class="grain"></span>
+  </div>
+
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="/">
+        <span class="lg-seal" aria-hidden="true">九</span>
+        <span>
+          <b>九宫棋</b><br>
+          <small>Nine Grid</small>
+        </span>
+      </a>
+      <nav class="site-nav">
+        <a href="#what">这是什么</a>
+        <a href="#proof">凭什么可信</a>
+        <a href="#how">怎么玩</a>
+        <a href="#start">入口</a>
+        <a class="strong" href="/play.html">开一局</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div>
+        <p class="eyebrow">一个可以被验证的棋</p>
+        <h1>三个子连线就赢。<br>这次，规则也能被证明。</h1>
+        <p class="lede">
+          九宫棋是一个示范项目：同一份 Rust 规则代码，同时跑在网页、机器人和 Solana 链上。
+          谁赢由这份代码算，页面只负责把结果画出来。
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-solid" href="/play.html">开一局</a>
+          <a class="btn btn-line" href="/chain.html">看链上对局</a>
+          <a class="text-link" href="/showcase.html">先读 12 页介绍 →</a>
+        </div>
+      </div>
+
+      <div>
+        <div class="board-art" role="img" aria-label="九宫棋盘示意：O 占据左上、中心、右下，连成斜线获胜">
+          <div class="lg-cell o">O</div>
+          <div class="lg-cell x">X</div>
+          <div class="lg-cell"></div>
+          <div class="lg-cell"></div>
+          <div class="lg-cell o">O</div>
+          <div class="lg-cell x">X</div>
+          <div class="lg-cell"></div>
+          <div class="lg-cell"></div>
+          <div class="lg-cell o">O</div>
+        </div>
+        <p class="board-caption">O 走成斜线 · 规则只有一份</p>
+      </div>
+    </section>
+
+    <section class="section" id="what">
+      <div class="wrap">
+        <p class="eyebrow">这是什么</p>
+        <h2>它同时是三样东西</h2>
+        <p class="lead">大多数井字棋网页只有第一样。真正花时间的是后两样——它们让「谁赢」这件事只有一个答案。</p>
+
+        <div class="three">
+          <div class="item reveal">
+            <span class="num">01</span>
+            <h3>一个能下的网页棋</h3>
+            <p>建房、把六位房间码发给朋友、轮流落子。刷新不丢，服务端裁决，棋谱能一手一手回放。</p>
+          </div>
+          <div class="item reveal">
+            <span class="num">02</span>
+            <h3>一套独立的规则引擎</h3>
+            <p>crates/core 是纯函数：没有网络、没有数据库、没有时钟。网页、机器人、链上程序调的都是它。</p>
+          </div>
+          <div class="item reveal">
+            <span class="num">03</span>
+            <h3>一份链上程序</h3>
+            <p>Anchor 部署在 Devnet。棋局托管在 PDA 账户里，钱包即身份，签名即落子，关局退租金。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="proof">
+      <div class="wrap">
+        <p class="eyebrow">凭什么可信</p>
+        <h2>这些数字，你可以自己跑一遍</h2>
+        <p class="lead">不写「我们测过了」，写「跑哪条命令」。所有数字来自仓库，不是宣传口径。</p>
+
+        <div class="lg-stats">
+          <div class="lg-stat">
+            <b data-fact="rust_tests">61</b>
+            <span>项 Rust 测试<br>规则、机器人、路由</span>
+          </div>
+          <div class="lg-stat">
+            <b data-fact="smoke">45</b>
+            <span>项端到端冒烟<br>真 Postgres、真 HTTP</span>
+          </div>
+          <div class="lg-stat">
+            <b data-fact="lean_theorems">21</b>
+            <span>条 Lean 定理<br>胜者唯一、终局不可落子</span>
+          </div>
+          <div class="lg-stat">
+            <b data-fact="boards">19683</b>
+            <span>个棋盘穷举<br>Rust 与 Lean 逐格一致</span>
+          </div>
+        </div>
+
+        <p class="note">
+          另 <span data-fact="chain_tests">15</span> 项链上真实交易测试，默认跑在本地验证器上，签名、租金、退款都是真的。
+          审计里 6 条已修、3 条部分修复、2 条如实注明——问题清单也在仓库里。
+        </p>
+        <p class="cmds">
+          自己跑：
+          <code>just check</code>
+          <code>just smoke</code>
+          <code>just chain-test</code>
+          <code>just facts-check</code>
+        </p>
+      </div>
+    </section>
+
+    <section class="section" id="who">
+      <div class="wrap who">
+        <div>
+          <p class="eyebrow">给谁用</p>
+          <h2>三类人，<br>三个入口</h2>
+          <p class="lead">同一份规则，看的人不一样，看到的东西也不一样。</p>
+        </div>
+
+        <div class="rows">
+          <div class="row reveal">
+            <b>想下棋的人</b>
+            <p>不用注册，打开就玩。没人陪的时候有机器人：简单能赢、中等会堵、困难只能逼平。</p>
+          </div>
+          <div class="row reveal">
+            <b>写链上的人</b>
+            <p>同一份规则怎么落到 Anchor：PDA 托管、认输、超时判负、关局退款，全都是链上指令。</p>
+          </div>
+          <div class="row reveal">
+            <b>要审计的人</b>
+            <p>11 条自查发现、21 条定理、19683 个棋盘，命令都在仓库里。跑一遍，比听我说可信。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="wrap">
+        <p class="eyebrow">怎么玩</p>
+        <h2>三分钟，四步</h2>
+
+        <div class="steps">
+          <div class="step reveal">
+            <span class="n">01</span>
+            <h4>打开对局页</h4>
+            <p>直接进 /play.html，不需要注册。想先练手就选一档机器人。</p>
+          </div>
+          <div class="step reveal">
+            <span class="n">02</span>
+            <h4>开一局</h4>
+            <p>建局者执 O 先手，拿到六位房间码，点「复制邀请链接」。</p>
+          </div>
+          <div class="step reveal">
+            <span class="n">03</span>
+            <h4>等朋友入座</h4>
+            <p>对方打开链接或输入房间码，执 X 后手。两边看到的是同一个局面。</p>
+          </div>
+          <div class="step reveal">
+            <span class="n">04</span>
+            <h4>下到终局</h4>
+            <p>三子连线判胜；棋谱可回放，也可以直接再来一局。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="start">
+      <div class="wrap">
+        <p class="eyebrow">从哪里开始</p>
+        <h2>两个入口，按你手头的条件选</h2>
+
+        <div class="entries">
+          <a class="entry dark" href="/play.html">
+            <span class="tag">入口一 · 现在就能玩</span>
+            <h3>本地版</h3>
+            <p>不用钱包，不用注册。服务端裁决每一手，战绩榜只统计真人对真人。</p>
+            <span class="go">开一局 →</span>
+          </a>
+          <a class="entry" href="/chain.html">
+            <span class="tag">入口二 · Devnet</span>
+            <h3>链上版</h3>
+            <p>需要钱包（Phantom / Solflare / Backpack）。棋谱公开可查，认输和超时都是链上指令。</p>
+            <span class="go">连钱包 →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div class="foot-links">
+        <a href="https://github.com/qiaopengjun5162/nine-grid">GitHub</a>
+        <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/README.md">README</a>
+        <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/docs/AUDIT.md">审计报告</a>
+        <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/docs/DEMO.md">演示手册</a>
+        <a href="/showcase.html">12 页介绍</a>
+        <a href="/chain-archive.html">链上棋谱馆</a>
+        <a href="/watch.html">观战</a>
+      </div>
+      <p>九宫棋 · Nine Grid · Rust + Axum + PostgreSQL + Anchor · MIT</p>
+    </div>
+  </footer>
+
+  <script src="/theme.js"></script>
+  <script src="/landing.js" defer></script>
+</body>
+</html>

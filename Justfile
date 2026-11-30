@@ -45,9 +45,27 @@ msrv:
 smoke:
     bash scripts/smoke.sh
 
+# 介绍页数字对账：facts.json 是唯一真相，和仓库实际数出来的比一遍
+facts-check:
+    bash scripts/check-facts.sh
+
+# 连同 45 项冒烟一起对账（需要服务已在跑）
+facts-check-full:
+    bash scripts/check-facts.sh --smoke
+
 # 链上端到端：本地验证器 + 部署 + TS 测试（自包含，自动清理）
+# 15 项常规测试必跑；5 分钟超时长测默认跳过，用 `just chain-test-live` 打开。
 chain-test:
     bash scripts/chain-test.sh
+
+# 慢测试 / 真机测试统一入口：打开链上 5 分钟超时长测。
+# 约定：默认测试必须是快的；凡是等真实时间、要真钱包、连外部服务的测试，
+# 一律默认跳过，并在这个 recipe 里集中打开（Rust 侧对应 `cargo test -- --ignored`）。
+chain-test-live:
+    LIVE_TIMEOUT=1 bash scripts/chain-test.sh
+
+test-live:
+    cargo test --workspace -- --ignored
 
 # 浏览器端 E2E：模拟 Phantom 走真实 UI 一局（验证 boot/按钮/订阅/判胜，自包含）
 browser-e2e:

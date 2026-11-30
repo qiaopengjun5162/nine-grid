@@ -1,0 +1,33 @@
+# 决策记录（DECISIONS）
+
+> 每一条都是**承重**的取舍。后续要推翻时，**新增一条并注明取代哪一条**，
+> 不要静默改写历史 —— 否则后来的人（包括 AI）看不出当初为什么这么选。
+> 格式：`决策 / 备选方案 / 为什么 / 钉在哪里（证据）`。原文出处以行号指路，内容不在此复制。
+
+| 编号 | 决策 | 一句话理由 | 原文出处 |
+|---|---|---|---|
+| D-01 | 规则只有一份，`core` 零 IO，被本地版、bot、链上共用 | 三宿主判胜必须逐位一致 | `README.md` 25–49 |
+| D-02 | 本地版存 `moves` 棋谱、链上版存 9 格快照 + 事件 | 本地天然带回放；链上按字节计费 | `README.md` 82–88 |
+| D-03 | 并发用 `FOR UPDATE` + `version` 乐观锁，旧版本返回 409 | 不靠运气 | `README.md` 94–96 |
+| D-04 | `e2e` 冒烟是真正挡事故的 CI job（起真 Postgres） | 单测证明不了"服务能启动、migrations 能跑" | `README.md` 299–301 |
+| D-05 | MSRV 由 `msrv` job 真跑，不写没验证的版本号 | 承诺必须被验证；已被 uuid/sqlx 打脸两次 | `README.md` 302–304 |
+| D-06 | 链上版用 rustc 1.89，不继承 workspace 的 1.94 | SBF 工具链固定 1.89，继承会编译失败 | `crates/core/Cargo.toml` 注释；`README.md` 305–307 |
+| D-07 | 审计忽略项写进 `.cargo/audit.toml`，每条带理由 | 让"为什么忽略"跟着代码走；不编译的后端不该被当成漏洞 | `README.md` 308–310；`.cargo/audit.toml` |
+| D-08 | Lean 不用 Mathlib，只用三条标准公理 | 有限组合结构用 `decide`/`cases`/`simp` 足够，构建秒级、不联网 | `README.md` 648–651 |
+| D-09 | 超时看 `last_activity_at` 而非 `created_at`，复用字段保持账户 101 字节 | 避免长局误判，且不用 realloc/迁移 | `docs/AUDIT.md` 200–204 |
+| D-10 | `core` 里不加"认输"；认输是协议动作，不是棋盘规则 | 塞进 `GameState` 会污染"状态由棋盘决定"的不变量 | `docs/AUDIT.md` 205–208 |
+| D-11 | `play` 进规则层前先按账户状态短路，规则层不迁就协议动作 | 认输终局无三连线，否则报 `InconsistentState` 而非 `GameAlreadyOver` | `docs/AUDIT.md` 209–212 |
+| D-12 | 300 秒超时硬编码，不做每局参数 | 防"设 1 秒逼对手超时"的攻击面；代价是长考局可能误判 | `docs/AUDIT.md` 213–215 |
+| D-13 | 本地版身份用座位令牌缓解冒充（A-02 部分修复），不假装已解决 | 本地版本质是"谁拿到房间码谁坐那个位"，无密码学身份 | `docs/AUDIT.md` 101–130 |
+| D-14 | 战绩榜只统计真人对真人，人机局整局排除 | 否则挂个简单机器人刷百局就霸榜 | `README.md` 76–80 |
+| D-15 | 观战 SSE 只广播通知，端上回拉快照，自己不判胜负 | 与"服务端权威"铁律一致，杜绝双真相 | `README.md` 68–75 |
+| D-16 | 写接口按 TCP 对端 IP 限流，不读 `X-Forwarded-For` | 那个头可伪造，信了等于没限流；反代场景由代理自己限 | `crates/server/src/api.rs` 52–56 |
+| D-17 | 学习 tyrchen 项目后，移植"制度"而非"规模" | 其 README/CI 普遍弱于本项目；只抄 AGENTS.md、pre-commit、配置校验、可测试性 | 本次调研（2026-11-29） |
+| D-18 | 首页改为介绍页，对局移到 `/play.html` | 原来首页直接进大厅，第一次来的人看不出"这是什么"；备选是把说明塞进大厅顶部，会被直接跳过 | `crates/server/static/index.html`、`play.html`（2026-11-30） |
+| D-19 | 介绍页上的数字只写一份：`static/facts.json`，用 `scripts/check-facts.sh` 对账 | 借鉴"制品即代码"的单一真相：此前测试数在 README、showcase、DEMO 各写一份，已经漂移过（44/45、11/15） | `static/facts.json`、`scripts/check-facts.sh`、`Justfile` |
+
+## 新增决策模板
+
+```markdown
+| D-NN | 决策一句话 | 为什么（含放弃的备选） | 原文/证据出处 |
+```

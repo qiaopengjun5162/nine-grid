@@ -20,6 +20,44 @@
 两个阶段共用**同一份规则代码**（`crates/core`）：本地版和 Solana 链上程序都调用它，规则只有一份。
 先做本地版再上链的理由，以及迁移时哪些代码没动，见文末。
 
+### 快速导航：我该看哪份文档 / 跑哪条命令
+
+| 你想知道 | 去这里 | 或跑这条命令 |
+|---|---|---|
+| 第一次来，这产品到底是什么 | 起服务后打开 `/`（介绍页） | `just up` |
+| 这个项目可信吗、审计发现哪些问题 | [docs/AUDIT.md](docs/AUDIT.md) | `just check` |
+| 我要上台演示，照着讲什么 | [docs/DEMO.md](docs/DEMO.md) | `just smoke` |
+| 真机上钱包怎么测、该看到什么 | [docs/PHANTOM_TESTING.md](docs/PHANTOM_TESTING.md) | `just browser-e2e` |
+| 形式化证明证了什么、没证什么 | [verification/lean/README.md](verification/lean/README.md) | `just lean-verify && just lean-compare` |
+| 为什么这么设计、当初放弃了什么 | [docs/decisions.md](docs/decisions.md) | — |
+| 改代码的规矩（AI 和人都要看） | [AGENTS.md](AGENTS.md) | `just check && just msrv` |
+| 链上真的能跑通吗 | 本文第十一章 | `just chain-unit && just chain-test` |
+
+常用命令一张表（`just` 是入口，等同命令写在 [Justfile](Justfile)）：
+
+| 场景 | 命令 | 前置条件 |
+|---|---|---|
+| 提交前全量自检 | `just check && just msrv` | 装好 `cargo-nextest`、`taplo`、`cargo-audit` |
+| 本地版端到端 45 项 | 起服务后 `just smoke` | 服务在 `127.0.0.1:8080` |
+| 链上单测（无需验证器） | `just chain-unit` | 装好 Solana / Anchor 工具链 |
+| 链上真机 15 项 | `just chain-test` | 同上，脚本自包含、自动清理 |
+| 慢测试（5 分钟超时长测） | `just chain-test-live` / `just test-live` | 默认跳过，只在需要时显式打开 |
+| 一键容器部署 | `just up` / `just down` | Docker + Compose |
+
+### 能力矩阵：两版各自能做什么
+
+规则层（`apply` / `replay` / `restore` / `after`）两版完全一致；下面这些**不共享**，别搞混：
+
+| 能力 | 本地版（Web + Postgres） | 链上版（Solana Devnet） |
+|---|---|---|
+| 钱包身份 / 签名 | 无（座位令牌缓解冒充，见 A-02） | 有，钱包即身份 |
+| 认输 / 判超时 / 关局退款 | 无 | 有（`resign` / `claim_timeout` / `close`） |
+| 机器人三档难度 | 有 | 无 |
+| SSE 观战 + 回放时间轴 | 有 | 靠链上事件重建，见 `chain-archive.html` |
+| 写接口 IP 限流 | 有（默认 300 次/分） | 由链本身和钱包签名约束 |
+| 战绩榜 | 有（只统计真人对真人） | 无 |
+| 5 分钟超时 | 无 | 有，硬编码；暂无和棋协议 |
+
 ---
 
 ## 一、架构：一个引擎，三个宿主

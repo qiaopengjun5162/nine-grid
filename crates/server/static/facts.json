@@ -1,0 +1,8 @@
+{
+  "rust_tests": 61,
+  "smoke": 45,
+  "chain_tests": 15,
+  "lean_theorems": 21,
+  "boards": 19683,
+  "updated": "2026-11-30"
+}

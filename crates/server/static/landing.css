@@ -1,0 +1,607 @@
+/* 项目介绍页（/）专用样式。
+ * 只负责「说清楚这是什么」，对局仍然在 /play.html。
+ * 颜色全部走 style.css 的变量，古典 / 星穹两套主题自动跟着切换。 */
+
+:root {
+  --l-head: rgba(245, 236, 219, 0.86);
+  --l-band: #241d16;
+  --l-band-ink: #f6eddd;
+  --l-band-muted: rgba(246, 237, 221, 0.7);
+  --l-band-accent: #d9ab5f;
+  --l-panel: rgba(255, 255, 255, 0.5);
+}
+
+[data-theme="cosmos"] {
+  --l-head: rgba(7, 11, 26, 0.82);
+  --l-band: #060a18;
+  --l-band-ink: #e8f0ff;
+  --l-band-muted: rgba(232, 240, 255, 0.62);
+  --l-band-accent: #ffd166;
+  --l-panel: rgba(12, 20, 46, 0.7);
+}
+
+body.landing {
+  display: block;
+  padding: 0;
+}
+
+.wrap {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ── 页头 ── */
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--l-head);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.head-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand .lg-seal {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--frame);
+  color: var(--paper);
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.brand b {
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+
+.brand small {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+}
+
+.site-nav a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  transition: color 0.15s ease;
+}
+
+.site-nav a:hover {
+  color: var(--ink);
+}
+
+.site-nav a.strong {
+  color: var(--ink);
+  border-bottom: 1px solid var(--rust);
+  padding-bottom: 2px;
+}
+
+/* ── Hero ── */
+.hero {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 64px;
+  align-items: center;
+  padding: 76px 24px 68px;
+}
+
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: var(--rust);
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 44px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  margin: 18px 0 20px;
+  font-weight: 700;
+}
+
+.lede {
+  font-size: 16px;
+  line-height: 1.85;
+  color: var(--muted);
+  margin: 0;
+  max-width: 520px;
+}
+
+.cta-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 32px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 26px;
+  border-radius: 999px;
+  font-size: 15px;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn.btn-solid {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 5px 0 rgba(60, 35, 15, 0.22);
+}
+
+.btn.btn-line {
+  border-color: var(--hairline);
+  background: var(--l-panel);
+  color: var(--ink);
+}
+
+.text-link {
+  font-size: 14px;
+  color: var(--rust);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+
+.text-link:hover {
+  border-bottom-color: var(--rust);
+}
+
+/* ── Hero 棋盘 ── */
+.board-art {
+  display: grid;
+  grid-template-columns: repeat(3, 90px);
+  grid-template-rows: repeat(3, 90px);
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  justify-self: center;
+  background: linear-gradient(150deg, #7a5a3d, var(--frame) 55%, #4a3323);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 235, 200, 0.28),
+    0 6px 0 #43301f,
+    0 34px 48px -26px rgba(60, 35, 15, 0.85);
+  transform: perspective(900px) rotateX(14deg) rotateZ(-2.5deg);
+}
+
+.lg-cell {
+  border-radius: 7px;
+  background: linear-gradient(160deg, var(--wood-top), var(--wood-mid) 62%, var(--wood-edge));
+  box-shadow:
+    0 4px 0 #8d6238,
+    0 8px 12px rgba(60, 35, 15, 0.32);
+  display: grid;
+  place-items: center;
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lg-cell.o {
+  color: var(--rust);
+}
+
+.lg-cell.x {
+  color: var(--ink);
+}
+
+.board-caption {
+  margin-top: 26px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+}
+
+/* ── 通用区块 ── */
+.section {
+  padding: 72px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.section h2 {
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 34px;
+  line-height: 1.3;
+  margin: 14px 0 12px;
+  font-weight: 700;
+}
+
+.section .lead {
+  max-width: 640px;
+}
+
+/* 三件事 */
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 36px;
+  margin-top: 44px;
+}
+
+.item {
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+}
+
+.item .num {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  color: var(--rust);
+}
+
+.item h3 {
+  font-size: 19px;
+  margin: 10px 0 10px;
+}
+
+.item p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+/* 数字带 */
+.band {
+  background: var(--l-band);
+  color: var(--l-band-ink);
+  padding: 64px 0 60px;
+}
+
+.band .eyebrow {
+  color: var(--l-band-accent);
+}
+
+.band h2 {
+  color: var(--l-band-ink);
+  margin-bottom: 8px;
+}
+
+.band .lead {
+  color: var(--l-band-muted);
+}
+
+.lg-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  margin-top: 40px;
+}
+
+.lg-stat b {
+  display: block;
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 52px;
+  line-height: 1;
+  color: var(--l-band-accent);
+  font-weight: 700;
+}
+
+.lg-stat span {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--l-band-muted);
+}
+
+.band .note {
+  margin: 34px 0 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--l-band-muted);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  padding-top: 18px;
+}
+
+.band .cmds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--l-band-muted);
+}
+
+.band code {
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+/* 人群 */
+.who {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 56px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 24px;
+  padding: 22px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.row:last-child {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.row b {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.row p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+/* 四步 */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 28px;
+  margin-top: 44px;
+}
+
+.step {
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.step .n {
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 26px;
+  color: var(--rust);
+  line-height: 1;
+}
+
+.step h4 {
+  font-size: 16px;
+  margin: 10px 0 8px;
+}
+
+.step p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+/* 入口 */
+.entries {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 20px;
+  margin-top: 36px;
+}
+
+.entry {
+  display: block;
+  padding: 30px;
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  background: var(--l-panel);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.entry:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 22px 44px -28px rgba(40, 25, 10, 0.6);
+}
+
+.entry.dark {
+  background: var(--l-band);
+  border-color: transparent;
+  color: var(--l-band-ink);
+}
+
+.entry .tag {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--rust);
+}
+
+.entry.dark .tag {
+  color: var(--l-band-accent);
+}
+
+.entry h3 {
+  font-family: "Songti SC", "Noto Serif SC", serif;
+  font-size: 24px;
+  margin: 12px 0 10px;
+  font-weight: 700;
+}
+
+.entry p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.entry.dark p {
+  color: var(--l-band-muted);
+}
+
+.entry .go {
+  display: block;
+  margin-top: 22px;
+  font-size: 14px;
+  color: var(--rust);
+}
+
+.entry.dark .go {
+  color: var(--l-band-accent);
+}
+
+/* 页脚 */
+.foot {
+  border-top: 1px solid var(--hairline);
+  padding: 40px 0 64px;
+}
+
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  font-size: 13px;
+}
+
+.foot-links a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.foot-links a:hover {
+  color: var(--ink);
+}
+
+.foot p {
+  margin: 18px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+/* ── 窄屏 ── */
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 44px;
+    padding: 52px 24px 48px;
+  }
+
+  .hero h1 {
+    font-size: 34px;
+  }
+
+  .board-art {
+    grid-template-columns: repeat(3, 76px);
+    grid-template-rows: repeat(3, 76px);
+  }
+
+  .lg-cell {
+    font-size: 34px;
+  }
+
+  .three,
+  .lg-stats,
+  .steps {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+  }
+
+  .who {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .entries {
+    grid-template-columns: 1fr;
+  }
+
+  .section {
+    padding: 52px 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .head-inner {
+    height: 60px;
+  }
+
+  .site-nav {
+    gap: 14px;
+  }
+
+  .site-nav a:not(.strong) {
+    display: none;
+  }
+
+  .brand small {
+    display: none;
+  }
+
+  .hero h1 {
+    font-size: 28px;
+  }
+
+  .lede {
+    font-size: 15px;
+  }
+
+  .lg-stats,
+  .steps {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lg-stat b {
+    font-size: 32px;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .section h2 {
+    font-size: 26px;
+  }
+}

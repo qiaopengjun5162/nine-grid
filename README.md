@@ -26,6 +26,7 @@
 |---|---|---|
 | 第一次来，这产品到底是什么 | 起服务后打开 `/`（介绍页） | `just up` |
 | Web3 为什么进不去、怎么上线 | 本文第八章「功能开关」 | `just features-check` |
+| 前端改完怎么验、会不会白屏 | 本文第八章「前端怎么验」 | `just web-check` |
 | 这个项目可信吗、审计发现哪些问题 | [docs/AUDIT.md](docs/AUDIT.md) | `just check` |
 | 我要上台演示，照着讲什么 | [docs/DEMO.md](docs/DEMO.md) | `just smoke` |
 | 真机上钱包怎么测、该看到什么 | [docs/PHANTOM_TESTING.md](docs/PHANTOM_TESTING.md) | `just browser-e2e` |
@@ -40,6 +41,7 @@
 |---|---|---|
 | 提交前全量自检 | `just check && just msrv` | 装好 `cargo-nextest`、`taplo`、`cargo-audit` |
 | 本地版端到端 45 项 | 起服务后 `just smoke` | 服务在 `127.0.0.1:8080` |
+| 前端 23 项真浏览器检查 | 起服务后 `just web-check` | 先跑一次 `npm ci --prefix tests/web` |
 | 链上单测（无需验证器） | `just chain-unit` | 装好 Solana / Anchor 工具链 |
 | 链上真机 15 项 | `just chain-test` | 同上，脚本自包含、自动清理 |
 | 慢测试（5 分钟超时长测） | `just chain-test-live` / `just test-live` | 默认跳过，只在需要时显式打开 |
@@ -396,6 +398,31 @@ just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI�
 
 页面底部还加了一小段「九宫源流」，以及一块洛书九宫图 —— 这部分是纯静态内容，
 但仍然遵守同一条纪律：**文化归文化，规则归规则**，不参与任何判胜。
+
+### 前端怎么验：23 项真浏览器检查
+
+后端有三层防护（Rust 单测 / 45 项冒烟 / 链上 E2E），前端以前只有"改完看一眼"。
+这里真出过事：加滚动淡入导致无 JS 时整段空白、Pages 少拷一个文件 job 绿了线上 404、
+三个页面漏了 favicon 一直在打 404。这些都属于**页面能打开但坏在细节里**。
+
+所以 `scripts/web-check.mjs` 用真实浏览器走一遍用户会走的路，23 项：
+
+| 组 | 验什么 |
+|---|---|
+| 介绍页 | 标题说清是什么、数字与 `facts.json` 一致、Web3 关闭时零可见入口、无横向溢出、无 JS 报错、资源无 404 |
+| 对局页 | 首访先给引导、填昵称建局、棋盘九格、手机宽度不溢出、无报错 |
+| 邀请链接 | `?room=` 直接入座、不弹引导、对手能看到昵称（证明 handle 真的存到服务端） |
+| 错误态 | 房间码不存在、连不上服务，两种文案都要留在页面上而不是闪一下 |
+| 功能闸门 | 直达 `/chain.html` 被拦到说明页、说明页文案来自 `features.json`、观战页无可见链上入口 |
+| 静态托管 | 拦掉 `/healthz` 模拟 Pages：主按钮变成能用的入口，不留死链 |
+| 静态检查 | HTML 里 `data-feature="web3"` 的元素必须默认带 `hidden`（否则开关关掉会闪一下） |
+
+依赖只有 `playwright-core`，**不下载浏览器**：本机找已装的 Chrome / Chromium
+（`CHROME_PATH` 可指定），CI 用 runner 自带的 Chrome。失败时截图落到
+`tests/web/artifacts/`，CI 里作为 artifact 上传。
+
+`just check` 不含它（要服务在跑、要浏览器），但它挂在 `ci.yml` 的 `e2e` job 里，
+和 45 项冒烟同一个服务实例上跑。
 
 ### 第一次打开：先说清楚，再让你下
 

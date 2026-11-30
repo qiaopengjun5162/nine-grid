@@ -122,13 +122,13 @@
   <main class="card">
     <p class="kicker">功能开关 · FEATURE FLAG</p>
     <h1>这个功能还没开放</h1>
-    <p class="reason" id="off-reason">
-      链上对局（Devnet）还在收尾审计，暂时不对外开放。规则层和链上程序都在仓库里，可以直接跑测试查看。
-    </p>
+    <!-- 具体原因只写在 features.json 里，这里不抄第二份：
+         脚本读到清单会替换下面这句；读不到就显示通用说明，不会显示过期的具体理由。 -->
+    <p class="reason" id="off-reason">该功能暂时关闭。</p>
 
     <p class="flag">
       <span class="dot" aria-hidden="true"></span>
-      <span id="off-name">链上对局（Devnet）</span>
+      <span id="off-name">链上功能</span>
       <code>enabled = false</code>
       <time id="off-updated">2026-11-30</time>
     </p>

@@ -126,8 +126,9 @@ jobs:
       - name: cargo audit
         run: cargo audit
 
-  # 真正的端到端检查：起一个 Postgres，跑 migrations + 二进制 + 44 项冒烟。
-  # 这一步才验证"服务能启动、能落库、能下完一局"，单元测试替代不了。
+  # 真正的端到端检查：起一个 Postgres，跑 migrations + 二进制 + 45 项冒烟，
+  # 再用真实浏览器把前端走一遍。这一步才验证"服务能启动、能落库、能下完一局、
+  # 页面真的能打开"，单元测试替代不了。
   e2e:
     name: e2e（Postgres + smoke）
     runs-on: ubuntu-latest
@@ -180,6 +181,27 @@ jobs:
 
       - name: 跑冒烟测试
         run: bash scripts/smoke.sh http://127.0.0.1:8080
+
+      # 前端一直靠"改完看一眼"，出过整段空白、Pages 少拷文件、favicon 404 这类
+      # 只有真加载才暴露的问题。这里用 runner 自带的 Chrome（playwright-core，
+      # 不下载浏览器）把介绍页、对局页、错误态、功能闸门各走一遍。
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装前端测试依赖
+        run: npm ci --prefix tests/web
+
+      - name: 前端冒烟（真实浏览器）
+        run: node scripts/web-check.mjs --base-url http://127.0.0.1:8080
+
+      - name: 失败时上传前端截图
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-artifacts
+          path: tests/web/artifacts
+          if-no-files-found: ignore
 
       - name: 失败时上传服务日志
         if: failure()

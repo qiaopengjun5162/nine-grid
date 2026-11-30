@@ -1,0 +1,11 @@
+{
+  "name": "nine-grid-web-tests",
+  "private": true,
+  "description": "前端冒烟：用真实浏览器走一遍介绍页、对局页、错误态与功能闸门",
+  "scripts": {
+    "check": "node ../../scripts/web-check.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}

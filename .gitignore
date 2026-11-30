@@ -15,3 +15,7 @@ __pycache__/
 
 # Lean 构建产物（定理源文件在 verification/lean/NineGrid/）
 verification/lean/.lake
+
+# 前端冒烟：依赖与失败截图
+tests/web/node_modules
+tests/web/artifacts

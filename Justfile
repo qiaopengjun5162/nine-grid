@@ -57,6 +57,11 @@ facts-check-full:
 features-check:
     bash scripts/check-features.sh
 
+# 前端冒烟：真浏览器走一遍介绍页 / 对局页 / 错误态 / 功能闸门（需要服务已在跑）
+# 首次使用先 `npm ci --prefix tests/web`；失败截图落在 tests/web/artifacts/
+web-check:
+    node scripts/web-check.mjs
+
 # 链上端到端：本地验证器 + 部署 + TS 测试（自包含，自动清理）
 # 15 项常规测试必跑；5 分钟超时长测默认跳过，用 `just chain-test-live` 打开。
 chain-test:

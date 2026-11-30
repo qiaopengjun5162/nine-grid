@@ -27,6 +27,7 @@
 | D-19 | 介绍页上的数字只写一份：`static/facts.json`，用 `scripts/check-facts.sh` 对账 | 借鉴"制品即代码"的单一真相：此前测试数在 README、showcase、DEMO 各写一份，已经漂移过（44/45、11/15） | `static/facts.json`、`scripts/check-facts.sh`、`Justfile` |
 | D-20 | GitHub Pages 的根改成介绍页；没有后端时把「开一局」换成「需自部署」说明 | 纯静态托管跑不了对局 API，留着入口等于给 404；备选是 Pages 仍以链上版为首页，但第一次来的人同样看不懂那是什么 | `.github/workflows/pages.yml`、`static/landing.js`（2026-11-30） |
 | D-21 | 首次访问先给 30 秒引导，昵称只作战绩榜显示名 | 原来打开就是大厅，只能靠猜；昵称不参与身份判断，改名字不换座位、不继承战绩 | `static/play.html`、`static/app.js`（2026-11-30） |
+| D-22 | Web3 独立为功能开关，默认不上线；清单 `static/features.json` 是唯一真相 | 链上版虽已跑通但未审计、未上主网，留着入口等于让用户踩半成品；备选是删掉页面，那样要上线就得回滚代码 | `static/features.json`、`features.js`、`feature-gate.js`、`feature-off.html`（2026-11-30） |
 
 ## 新增决策模板
 

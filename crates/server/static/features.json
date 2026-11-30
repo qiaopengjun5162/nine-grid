@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "web3": {
+    "enabled": false,
+    "name": "链上对局（Devnet）",
+    "reason": "Devnet 版本还在收尾审计，暂时不对外开放。规则层和链上程序都在仓库里，可以直接跑测试查看。",
+    "updated": "2026-11-30"
+  }
+}

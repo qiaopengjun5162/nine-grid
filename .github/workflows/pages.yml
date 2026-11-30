@@ -15,6 +15,10 @@ on:
       - "crates/server/static/landing.css"
       - "crates/server/static/landing.js"
       - "crates/server/static/facts.json"
+      - "crates/server/static/features.json"
+      - "crates/server/static/features.js"
+      - "crates/server/static/feature-gate.js"
+      - "crates/server/static/feature-off.html"
       - "crates/server/static/chain.html"
       - "crates/server/static/chain.js"
       - "crates/server/static/chain-archive.html"
@@ -53,6 +57,10 @@ jobs:
           cp "$SRC/landing.css" _site/landing.css
           cp "$SRC/landing.js"  _site/landing.js
           cp "$SRC/facts.json"  _site/facts.json
+          cp "$SRC/features.json"     _site/features.json
+          cp "$SRC/features.js"       _site/features.js
+          cp "$SRC/feature-gate.js"   _site/feature-gate.js
+          cp "$SRC/feature-off.html"  _site/feature-off.html
           cp "$SRC/chain.html"  _site/chain.html
           cp "$SRC/chain.js"    _site/chain.js
           cp "$SRC/chain-archive.html" _site/chain-archive.html
@@ -68,7 +76,7 @@ jobs:
 
           # 防「job 绿了但线上 404」：把根页面引用的每个本地资源都核对一遍
           missing=0
-          for f in style.css landing.css landing.js facts.json chain.html chain-archive.html showcase.html theme.js chain/idl.json; do
+          for f in style.css landing.css landing.js facts.json features.json features.js feature-gate.js feature-off.html chain.html chain-archive.html showcase.html theme.js chain/idl.json; do
             if [ ! -f "_site/$f" ]; then
               echo "::error::index.html 引用了 $f，但 _site 里没有"
               missing=1

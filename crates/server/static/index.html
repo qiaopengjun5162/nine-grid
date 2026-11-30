@@ -43,7 +43,7 @@
         <a href="#how">怎么玩</a>
         <a href="#start">入口</a>
         <a class="strong" href="./play.html" data-when-live>开一局</a>
-        <a class="strong" href="./chain.html" data-when-static hidden>链上对局</a>
+        <a class="strong" href="./feature-off.html" data-when-static hidden>查看开放计划</a>
       </nav>
     </div>
   </header>
@@ -59,8 +59,8 @@
         </p>
         <div class="cta-row">
           <a class="btn btn-solid" href="./play.html" data-when-live>开一局</a>
-          <a class="btn btn-solid" href="./chain.html" data-when-static hidden>看链上对局</a>
-          <a class="btn btn-line" href="./chain.html" data-when-live>看链上对局</a>
+          <a class="btn btn-solid" href="./feature-off.html" data-when-static hidden>查看开放计划</a>
+          <a class="btn btn-line" href="./chain.html" data-feature="web3" hidden>看链上对局</a>
           <a class="text-link" href="./showcase.html">先读 12 页介绍 →</a>
         </div>
       </div>
@@ -101,7 +101,7 @@
           <div class="item reveal">
             <span class="num">03</span>
             <h3>一份链上程序</h3>
-            <p>Anchor 部署在 Devnet。棋局托管在 PDA 账户里，钱包即身份，签名即落子，关局退租金。</p>
+            <p>Anchor 部署在 Devnet。棋局托管在 PDA 账户里，钱包即身份，签名即落子，关局退租金。<span class="feature-note" data-feature-note="web3" hidden>当前暂未开放</span></p>
           </div>
         </div>
       </div>
@@ -219,11 +219,17 @@
             <p>这一页是纯静态托管，没有后端。本地版需要一台能跑 Docker 的机器：<code>docker compose up</code> 一条命令。</p>
             <span class="go">看部署说明 →</span>
           </a>
-          <a class="entry" href="./chain.html">
+          <a class="entry" href="./chain.html" data-feature="web3" hidden>
             <span class="tag">入口二 · Devnet</span>
             <h3>链上版</h3>
             <p>需要钱包（Phantom / Solflare / Backpack）。棋谱公开可查，认输和超时都是链上指令。</p>
             <span class="go">连钱包 →</span>
+          </a>
+          <a class="entry note" href="./feature-off.html" data-feature-note="web3" hidden>
+            <span class="tag">入口二 · 暂未开放</span>
+            <h3>链上版</h3>
+            <p>Devnet 版本还在收尾审计。功能开关写在仓库的 <code>features.json</code> 里，开放时改一行即可。</p>
+            <span class="go">看开放计划 →</span>
           </a>
         </div>
         <p class="static-note" data-when-static hidden>
@@ -241,7 +247,7 @@
         <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/docs/AUDIT.md">审计报告</a>
         <a href="https://github.com/qiaopengjun5162/nine-grid/blob/main/docs/DEMO.md">演示手册</a>
         <a href="./showcase.html">12 页介绍</a>
-        <a href="./chain-archive.html">链上棋谱馆</a>
+        <a href="./chain-archive.html" data-feature="web3" hidden>链上棋谱馆</a>
         <a href="./watch.html" data-when-live>观战</a>
       </div>
       <p>九宫棋 · Nine Grid · Rust + Axum + PostgreSQL + Anchor · MIT</p>
@@ -250,5 +256,6 @@
 
   <script src="./theme.js"></script>
   <script src="./landing.js" defer></script>
+  <script src="./features.js" defer></script>
 </body>
 </html>

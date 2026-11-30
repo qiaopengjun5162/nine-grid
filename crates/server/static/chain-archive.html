@@ -137,6 +137,10 @@
     </section>
   </main>
   <script src="./theme.js"></script>
-  <script type="module" src="./chain-archive.js"></script>
+  <script type="module">
+    // 未上线时不加载链上 bundle，直接去说明页。
+    import { web3Gate } from "./feature-gate.js";
+    if (await web3Gate("chain-archive")) await import("./chain-archive.js");
+  </script>
 </body>
 </html>

@@ -154,6 +154,10 @@
     </section>
   </main>
   <script src="./theme.js"></script>
-  <script type="module" src="./chain.js"></script>
+  <script type="module">
+    // 未上线时不加载链上 bundle、不碰钱包，直接去说明页。
+    import { web3Gate } from "./feature-gate.js";
+    if (await web3Gate("chain")) await import("./chain.js");
+  </script>
 </body>
 </html>

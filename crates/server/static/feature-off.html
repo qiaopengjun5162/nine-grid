@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#efe4d0">
+  <title>这个功能还没开放 · 九宫棋</title>
+  <meta name="description" content="九宫棋的功能开关状态：链上对局暂未开放。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236b4e35'/%3E%3Cg stroke='%23e3c396' stroke-width='2' opacity='0.85'%3E%3Cpath d='M22 10v44M42 10v44M10 22h44M10 42h44'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='6' fill='none' stroke='%23e3c396' stroke-width='3'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --paper: #efe4d0;
+      --paper-raised: #fbf4e7;
+      --ink: #241d16;
+      --muted: #7b6a56;
+      --hairline: #e0d3bd;
+      --rust: #9c5b3c;
+      --gold: #c79a4e;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 16px;
+      background: radial-gradient(circle at 20% 0%, #f7eddb, var(--paper) 60%);
+      color: var(--ink);
+      font-family: "Heiti SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    .card {
+      width: min(560px, 100%);
+      padding: 36px 34px;
+      background: var(--paper-raised);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px -40px rgba(70, 45, 20, 0.7);
+    }
+    .kicker {
+      margin: 0 0 8px;
+      font-size: 11.5px;
+      letter-spacing: 0.22em;
+      color: var(--rust);
+    }
+    h1 {
+      margin: 0 0 14px;
+      font-family: "Songti SC", "Noto Serif SC", serif;
+      font-size: 30px;
+      letter-spacing: 0.04em;
+    }
+    .reason {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.9;
+    }
+    .flag {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 22px 0 0;
+      padding: 12px 14px;
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.5);
+      font-size: 13px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--rust);
+      flex: none;
+    }
+    .flag code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--rust);
+    }
+    .flag time {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+    }
+    .actions a {
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .actions a.solid {
+      border-color: transparent;
+      background: var(--rust);
+      color: #fff8ef;
+    }
+    .actions a:hover { border-color: var(--rust); }
+    .foot {
+      margin: 22px 0 0;
+      padding-top: 16px;
+      border-top: 1px solid var(--hairline);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    .foot code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <p class="kicker">功能开关 · FEATURE FLAG</p>
+    <h1>这个功能还没开放</h1>
+    <p class="reason" id="off-reason">
+      链上对局（Devnet）还在收尾审计，暂时不对外开放。规则层和链上程序都在仓库里，可以直接跑测试查看。
+    </p>
+
+    <p class="flag">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="off-name">链上对局（Devnet）</span>
+      <code>enabled = false</code>
+      <time id="off-updated">2026-11-30</time>
+    </p>
+
+    <div class="actions">
+      <a class="solid" href="./">回项目介绍</a>
+      <a href="https://github.com/qiaopengjun5162/nine-grid">看仓库和部署说明</a>
+    </div>
+
+    <p class="foot">
+      这个状态来自仓库里的 <code>static/features.json</code>，本地服务和线上页面读的是同一份。
+      要开放时把 <code>web3.enabled</code> 改成 <code>true</code> 并重新部署即可，不需要改页面代码。
+    </p>
+  </main>
+
+  <script>
+    // 文案只维护一份；HTML 里的文字只是清单取不到时的兜底。
+    (function () {
+      if (!window.fetch) return;
+      fetch("./features.json", { cache: "no-cache" })
+        .then(function (resp) { return resp.ok ? resp.json() : null; })
+        .then(function (flags) {
+          var web3 = flags && flags.web3;
+          if (!web3) return;
+          if (web3.name) document.getElementById("off-name").textContent = web3.name;
+          if (web3.reason) document.getElementById("off-reason").textContent = web3.reason;
+          if (web3.updated) document.getElementById("off-updated").textContent = web3.updated;
+        })
+        .catch(function () { /* 保留兜底文案 */ });
+    })();
+  </script>
+</body>
+</html>

@@ -25,6 +25,7 @@
 | 你想知道 | 去这里 | 或跑这条命令 |
 |---|---|---|
 | 第一次来，这产品到底是什么 | 起服务后打开 `/`（介绍页） | `just up` |
+| Web3 为什么进不去、怎么上线 | 本文第八章「功能开关」 | `just features-check` |
 | 这个项目可信吗、审计发现哪些问题 | [docs/AUDIT.md](docs/AUDIT.md) | `just check` |
 | 我要上台演示，照着讲什么 | [docs/DEMO.md](docs/DEMO.md) | `just smoke` |
 | 真机上钱包怎么测、该看到什么 | [docs/PHANTOM_TESTING.md](docs/PHANTOM_TESTING.md) | `just browser-e2e` |
@@ -411,6 +412,29 @@ just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI�
 
 昵称存在 `localStorage`，建局 / 入座时作为 `handle` 提交，落在 `players.handle` 上；
 它不换座位、不继承战绩，清空后战绩榜回退显示 `player_id` 前六位。
+
+### 功能开关：Web3 暂时不上线
+
+链上版已经写完、Devnet 也跑通过，但**当前不对外开放**。开不开放不靠口头约定，
+靠仓库里的 `crates/server/static/features.json`：
+
+```json
+{ "web3": { "enabled": false, "name": "链上对局（Devnet）", "reason": "…", "updated": "2026-11-30" } }
+```
+
+这一份清单同时管三件事：
+
+| 层面 | 关闭时（`enabled=false`） | 打开后（`enabled=true`） |
+|---|---|---|
+| 展示 | 介绍页、对局页、观战页里所有链上入口隐藏；介绍页换成「暂未开放」卡片 | 入口全部恢复 |
+| 直达 | 直接输 `/chain.html` 或 `/chain-archive.html`，先被闸门拦到 `feature-off.html`，不加载链上 bundle、不碰钱包 | 正常进入链上页 |
+| 文案 | 说明页的名称、原因、日期都从 `features.json` 读，不在页面里另写一份 | 同一份清单仍是唯一真相 |
+
+要上线：把 `web3.enabled` 改成 `true`，重新部署即可，页面代码一行不用动。
+反之，要临时下线也只改这一个字段。本地服务和 GitHub Pages 读的是同一份文件。
+
+`just features-check` 会核对清单结构、每个入口是否都带 `hidden`（防止开关生效前闪一下）、
+两个链上页是否都接了闸门；`just check` 已包含这一项。
 
 ### 两套主题：一键切换「古典 / 星穹会员」
 

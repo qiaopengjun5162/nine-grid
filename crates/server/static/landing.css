@@ -631,3 +631,32 @@ body.landing {
   font-size: 14px;
   color: var(--muted);
 }
+
+/* ── 功能开关的可视标记 ──
+ * data-feature 的元素默认带 hidden（HTML 里写死），只有 features.json
+ * 明确 enabled=true 才由 features.js 放出来；data-feature-note 反过来。 */
+.feature-note {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(156, 91, 60, 0.12);
+  color: var(--rust);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.entry.note {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+.entry.note h3 {
+  color: var(--muted);
+}
+
+.entry.note .tag {
+  color: var(--rust);
+}

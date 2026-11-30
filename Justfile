@@ -11,7 +11,7 @@ db:
     createdb nine_grid
 
 # 主 workspace 的全量检查（对应 ci.yml 里 fmt/clippy/test/audit 四条；e2e、chain、lean 另有目标）
-check: fmt-check toml-check clippy test audit
+check: fmt-check toml-check clippy test audit features-check
 
 fmt:
     cargo fmt
@@ -52,6 +52,10 @@ facts-check:
 # 连同 45 项冒烟一起对账（需要服务已在跑）
 facts-check-full:
     bash scripts/check-facts.sh --smoke
+
+# 功能开关对账：features.json 是唯一真相，页面标记不能漏 hidden
+features-check:
+    bash scripts/check-features.sh
 
 # 链上端到端：本地验证器 + 部署 + TS 测试（自包含，自动清理）
 # 15 项常规测试必跑；5 分钟超时长测默认跳过，用 `just chain-test-live` 打开。

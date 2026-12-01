@@ -37,7 +37,7 @@ jobs:
       # 只构建不推送：这个 job 担保的是「能构建」，不是「已发布」。
       # 真要发镜像，另加一个带 registry 登录的 job，别把两件事混在一起。
       - name: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: false

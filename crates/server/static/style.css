@@ -904,6 +904,9 @@ button:disabled { cursor: default; }
 .leaderboard-table th { color: #7a6248; font-weight: 500; font-size: 12px; }
 .leaderboard-table td:first-child { color: var(--rust); font-weight: 600; width: 32px; }
 .leaderboard-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+/* 榜单里的名字是进详情页的入口；保留文字观感，只加一条虚线提示可点 */
+.leaderboard-table a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.leaderboard-table a:hover { color: var(--rust); }
 .board-empty { text-align: center !important; color: #9a8a76; padding: 20px 8px !important; }
 
 #watch-seat-o.active, #watch-seat-x.active { border-color: var(--gold); }

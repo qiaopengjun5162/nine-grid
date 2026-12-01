@@ -1,11 +1,7 @@
 // 战绩榜渲染。数据来自 /api/leaderboard，这里只做展示，不排序、不算胜率 ——
 // 排序和「满 N 局才上榜」都由服务端决定，页面自己再算一遍就等于第二个真相。
 
-export function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
-}
+import { escapeHtml } from "./html.js";
 
 const COLUMNS = 4;
 
@@ -27,7 +23,9 @@ export function renderRows(entries, minGames) {
       const record = `${entry.wins} 胜 / ${entry.losses} 负 / ${entry.draws} 平`;
       const rate = `${Math.round(entry.win_rate * 100)}%`;
       const games = `（${entry.played} 局）`;
-      return `<tr><td>${index + 1}</td><td>${escapeHtml(name)}</td><td>${record}${games}</td><td>${rate}</td></tr>`;
+      // 名字本身就是入口：只排个名次、点不进去的榜，回答不了「这人最近怎么样」
+      const href = `player.html?id=${encodeURIComponent(entry.player_id)}`;
+      return `<tr><td>${index + 1}</td><td><a href="${href}">${escapeHtml(name)}</a></td><td>${record}${games}</td><td>${rate}</td></tr>`;
     })
     .join("");
 }

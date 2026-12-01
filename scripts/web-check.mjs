@@ -169,6 +169,44 @@ async function newPage(browser, { width = 1280, height = 900, mobile = false, ig
   return { page, errors: keptErrors, context, badResponses };
 }
 
+// ── 造一局真数据（战绩详情页要看真结果，不接受 mock）──
+async function postJson(path, body) {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`POST ${path} → ${res.status} ${JSON.stringify(data)}`);
+  return data;
+}
+
+/** O 走 0/1/2 连成一线赢下这局，返回房间码。 */
+async function playOneGame(oId, xId) {
+  const created = await postJson("/api/games", { player_id: oId, handle: "冒烟甲" });
+  const { code } = created;
+  const joined = await postJson(`/api/games/${code}/join`, { player_id: xId, handle: "冒烟乙" });
+  // 入座会把 version 从 0 推到 1，第一手要带的是入座之后的版本
+  let last = joined;
+  const moves = [
+    [oId, 0, created.seat_token],
+    [xId, 3, joined.seat_token],
+    [oId, 1, created.seat_token],
+    [xId, 4, joined.seat_token],
+    [oId, 2, created.seat_token],
+  ];
+  for (const [player, position, token] of moves) {
+    last = await postJson(`/api/games/${code}/moves`, {
+      player_id: player,
+      position,
+      version: last.version,
+      seat_token: token,
+    });
+  }
+  if (last.state !== "o_won") throw new Error(`前置对局没下成 o_won，而是 ${last.state}`);
+  return code;
+}
+
 const overflowOf = (page) =>
   page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -332,6 +370,54 @@ try {
     }, offline.page);
   }
 
+  // ═══ D2. 战绩详情（需要后端）═══
+  // 这个页面存在的理由是「榜单点得进去」；只用假数据测它等于没测，
+  // 所以这里先用纯 HTTP 真下一局，再去页面上看数字。
+  if (!STATIC_ONLY) {
+    const profile = await newPage(browser);
+    const oId = crypto.randomUUID();
+    const xId = crypto.randomUUID();
+    await playOneGame(oId, xId);
+
+    await check("战绩详情：真下一局后胜场与结果都对得上", async () => {
+      await profile.page.goto(`${BASE}/player.html?id=${oId}`, { waitUntil: "networkidle" });
+      await profile.page.waitForSelector("#pl-body:not(.hidden)", { timeout: 8000 });
+      const s = await profile.page.evaluate(() => ({
+        played: document.getElementById("pl-played").textContent.trim(),
+        wins: document.getElementById("pl-wins").textContent.trim(),
+        losses: document.getElementById("pl-losses").textContent.trim(),
+        rate: document.getElementById("pl-rate").textContent.trim(),
+        note: document.getElementById("pl-note").textContent.trim(),
+        firstResult: document.querySelector("#pl-recent-body .pl-result")?.textContent.trim() || "",
+        rows: document.querySelectorAll("#pl-recent-body tr").length,
+      }));
+      eq(s.played, "1", "真人对局数");
+      eq(s.wins, "1", "胜场");
+      eq(s.losses, "0", "负场");
+      eq(s.rate, "100%", "胜率");
+      eq(s.firstResult, "胜", "最近一局的结果");
+      eq(s.rows, 1, "最近对局行数");
+      includes(s.note, "上榜", "上榜说明");
+    }, profile.page);
+
+    await check("战绩详情：无 JS 报错、资源无 404", async () => {
+      eq(profile.errors().length, 0, `错误：${profile.errors().join(" | ")}`);
+      eq(profile.badResponses.length, 0, `坏响应：${profile.badResponses.join(" | ")}`);
+    }, profile.page);
+
+    await check("战绩详情：编号查不到时说人话", async () => {
+      await profile.page.goto(`${BASE}/player.html?id=00000000-0000-0000-0000-0000000000ff`, {
+        waitUntil: "networkidle",
+      });
+      await profile.page.waitForSelector("#pl-error:not(.hidden)", { timeout: 8000 });
+      const text = (await profile.page.textContent("#pl-error-text")).trim();
+      includes(text, "没有这个玩家编号", "查不到时的说明");
+      // 不能只留下一个空白页面
+      assert(await profile.page.isVisible("#pl-error"), "错误说明不可见");
+    }, profile.page);
+
+  }
+
   // ═══ E. 功能闸门 ═══
   const gate = await newPage(browser);
   await check("功能闸门：直达链上页会被拦到说明页", async () => {
@@ -444,3 +530,12 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(`${passed} passed, 0 failed`);
+
+// 项数也是要对的数字：加/删检查时忘记同步 facts.json，介绍页和文档就会继续
+// 宣称旧数字。--static 只跑其中一部分，项数天然比全量少，所以那一模式不对账。
+if (!STATIC_ONLY && passed !== FACTS.web_checks) {
+  console.log(
+    `\n✗ facts.json 写着 ${FACTS.web_checks} 项浏览器检查，实际跑了 ${passed} 项 —— 请同步 web_checks`,
+  );
+  process.exit(1);
+}

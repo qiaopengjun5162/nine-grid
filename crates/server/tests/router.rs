@@ -3,7 +3,7 @@
 //! 拆出 lib + 抽出 `GameStore` 之后，`api::router` 可以被 import，
 //! 存储可以注入 `InMemoryStore`：连建局→入座→落子→终局这条闭环都能在内存里跑完。
 //! 真库行为（事务、FOR UPDATE、座位令牌 SHA-256、bot 同事务应招）仍由
-//! `scripts/smoke.sh` 的 45 项端到端检查覆盖，两边不重复。
+//! `scripts/smoke.sh` 的 48 项端到端检查覆盖，两边不重复。
 
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
@@ -212,4 +212,112 @@ async fn limiter_off_allows_repeated_writes() {
     .await;
     assert_eq!(first.status(), StatusCode::CREATED);
     assert_eq!(second.status(), StatusCode::CREATED);
+}
+
+/// 走完一局 O 竖线获胜，返回房间码。档案类测试只关心结果，不关心中间过程。
+async fn play_o_wins(state: &AppState) -> String {
+    let created = body_json(
+        call(
+            state.clone(),
+            post_json("/api/games", format!(r#"{{"player_id":"{PLAYER_O}"}}"#)),
+        )
+        .await,
+    )
+    .await;
+    let code = created["code"].as_str().unwrap().to_owned();
+    let o_token = created["seat_token"].as_str().unwrap().to_owned();
+
+    let joined = body_json(
+        call(
+            state.clone(),
+            post_json(
+                &format!("/api/games/{code}/join"),
+                format!(r#"{{"player_id":"{PLAYER_X}"}}"#),
+            ),
+        )
+        .await,
+    )
+    .await;
+    let x_token = joined["seat_token"].as_str().unwrap().to_owned();
+
+    let mut last = serde_json::Value::Null;
+    for (player, position, token) in [
+        (PLAYER_O, 0, &o_token),
+        (PLAYER_X, 3, &x_token),
+        (PLAYER_O, 1, &o_token),
+        (PLAYER_X, 4, &x_token),
+        (PLAYER_O, 2, &o_token),
+    ] {
+        let version = last["version"].as_i64().unwrap_or(1);
+        let body = format!(
+            r#"{{"player_id":"{player}","position":{position},"version":{version},"seat_token":"{token}"}}"#
+        );
+        last = body_json(
+            call(
+                state.clone(),
+                post_json(&format!("/api/games/{code}/moves"), body),
+            )
+            .await,
+        )
+        .await;
+    }
+    assert_eq!(last["state"], "o_won", "前置条件没成立，后面的断言就没意义");
+    code
+}
+
+#[tokio::test]
+async fn player_profile_summarizes_finished_games() {
+    let state = offline_state();
+    let code = play_o_wins(&state).await;
+
+    let resp = call(state, get(&format!("/api/players/{PLAYER_O}"))).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = body_json(resp).await;
+
+    assert_eq!(body["played"], 1);
+    assert_eq!(body["wins"], 1);
+    assert_eq!(body["losses"], 0);
+    assert_eq!(body["win_rate"], 1.0);
+    // 只下过一局，还没到上榜门槛 —— 档案里也要如实说"没上榜"
+    assert_eq!(body["ranked"], false);
+
+    let recent = body["recent"].as_array().expect("recent 是数组");
+    assert_eq!(recent.len(), 1);
+    assert_eq!(recent[0]["code"], code);
+    assert_eq!(recent[0]["result"], "win");
+    assert_eq!(recent[0]["your_mark"], "O");
+    assert_eq!(recent[0]["opponent_is_bot"], false);
+}
+
+#[tokio::test]
+async fn player_profile_marks_the_loser_as_loss() {
+    // 同一局换个视角看：X 方的 recent[0] 必须是 loss，而不是跟着 O 一起显示赢
+    let state = offline_state();
+    play_o_wins(&state).await;
+
+    let resp = call(state, get(&format!("/api/players/{PLAYER_X}"))).await;
+    let body = body_json(resp).await;
+    assert_eq!(body["played"], 1);
+    assert_eq!(body["wins"], 0);
+    assert_eq!(body["losses"], 1);
+    assert_eq!(body["recent"][0]["result"], "loss");
+    assert_eq!(body["recent"][0]["your_mark"], "X");
+}
+
+#[tokio::test]
+async fn player_profile_unknown_player_is_404() {
+    let resp = call(
+        offline_state(),
+        get("/api/players/00000000-0000-0000-0000-0000000000ff"),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn player_profile_rejects_non_uuid() {
+    let resp = call(offline_state(), get("/api/players/not-a-uuid")).await;
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let body = body_json(resp).await;
+    assert_eq!(body["error"]["code"], "bad_request");
 }

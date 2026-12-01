@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#efe4d0">
+  <title>战绩 · 九宫棋</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236b4e35'/%3E%3Cg stroke='%23e3c396' stroke-width='2' opacity='0.85'%3E%3Cpath d='M22 10v44M42 10v44M10 22h44M10 42h44'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='6' fill='none' stroke='%23e3c396' stroke-width='3'/%3E%3C/svg%3E">
+  <script>
+    try {
+      var t = localStorage.getItem("ninegrid-theme");
+      if (t === "cosmos" || t === "classic") {
+        document.documentElement.setAttribute("data-theme", t);
+      }
+    } catch (e) { /* 隐私模式下忽略 */ }
+  </script>
+  <style>
+    /* 只属于这一页的排版，加 pl- 前缀避免和 style.css 撞名 */
+    .pl-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 18px 0 0;
+    }
+    .pl-stat {
+      padding: 12px 10px;
+      border: 1px solid #e3d7c4;
+      border-radius: 10px;
+      background: #fffaf1;
+      text-align: center;
+    }
+    .pl-stat b { display: block; font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .pl-stat span { font-size: 12px; color: #7a6248; }
+    .pl-sub { margin: 14px 0 0; font-size: 12px; color: #7a6248; line-height: 1.7; }
+    .pl-result { font-weight: 600; }
+    .pl-result.win { color: #a8432b; }
+    .pl-result.loss { color: #5f6b57; }
+    .pl-result.draw { color: #8a7350; }
+    .pl-code { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+    .pl-code a { color: inherit; }
+    @media (max-width: 520px) {
+      .pl-stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    [data-theme="cosmos"] .pl-stat { background: rgba(255, 255, 255, 0.04); border-color: rgba(227, 195, 150, 0.18); }
+    [data-theme="cosmos"] .pl-stat span,
+    [data-theme="cosmos"] .pl-sub { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="glow glow-a"></span>
+    <span class="glow glow-b"></span>
+    <span class="grain"></span>
+  </div>
+
+  <main class="page wide">
+    <header class="masthead">
+      <div class="title-row">
+        <h1>战绩</h1>
+        <span class="seal" aria-hidden="true">战<br>绩</span>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换主题">
+          <span class="theme-opt" data-theme-opt="classic" aria-pressed="true">古典</span>
+          <span class="theme-opt" data-theme-opt="cosmos" aria-pressed="false">✦ 星穹会员</span>
+        </button>
+      </div>
+      <p class="sub" id="pl-lede">正在读取这个人的战绩…</p>
+      <nav class="top-nav">
+        <a href="/play.html">回去下棋</a>
+        <a href="/play.html#leaderboard">战绩榜</a>
+        <a href="/watch.html">观战</a>
+      </nav>
+    </header>
+
+    <section id="pl-loading" class="panel">
+      <p class="hint" id="pl-loading-text">载入中…</p>
+    </section>
+
+    <section id="pl-error" class="panel hidden">
+      <p class="hint" id="pl-error-text">没有找到这个人。</p>
+      <p class="hint">地址里的 <code>id</code> 就是战绩榜上那一行的玩家编号；从榜上点进来最省事。</p>
+    </section>
+
+    <section id="pl-body" class="panel hidden">
+      <div class="pl-stats">
+        <div class="pl-stat"><b id="pl-played">0</b><span>真人对局</span></div>
+        <div class="pl-stat"><b id="pl-wins">0</b><span>胜</span></div>
+        <div class="pl-stat"><b id="pl-losses">0</b><span>负</span></div>
+        <div class="pl-stat"><b id="pl-rate">—</b><span>胜率</span></div>
+      </div>
+      <p class="pl-sub" id="pl-note"></p>
+    </section>
+
+    <section id="pl-recent" class="panel hidden">
+      <div class="panel-head">
+        <h2>最近对局</h2>
+        <span class="panel-note" id="pl-recent-note"></span>
+      </div>
+      <table class="leaderboard-table">
+        <thead>
+          <tr><th>结果</th><th>房间</th><th>对手</th><th>手数</th><th>日期</th></tr>
+        </thead>
+        <tbody id="pl-recent-body"></tbody>
+      </table>
+      <p class="hint">点房间码可以回看那一盘（只读，不影响任何对局）。</p>
+    </section>
+  </main>
+
+  <script src="/theme.js"></script>
+  <script src="/features.js" defer></script>
+  <script src="/player.js" type="module"></script>
+</body>
+</html>

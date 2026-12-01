@@ -194,6 +194,20 @@ check "显示名保留原昵称前缀" "true" \
 check "handle 不被后缀污染" "$SAME_HANDLE" \
   "$(echo "$LB_FRESH" | jq -r --arg id "$LB_A" '.entries[] | select(.player_id==$id) | .handle')"
 
+# 档案页与榜单是两条独立的 SQL，口径必须一样 —— 不一样就是第二个真相
+PROFILE_A=$(curl -s "$BASE/api/players/$LB_A")
+check "档案的场次与榜单一致" \
+  "$(echo "$LB_FRESH" | jq -r --arg id "$LB_A" '.entries[] | select(.player_id==$id) | .played')" \
+  "$(echo "$PROFILE_A" | jq -r .played)"
+check "档案的胜场与榜单一致" \
+  "$(echo "$LB_FRESH" | jq -r --arg id "$LB_A" '.entries[] | select(.player_id==$id) | .wins')" \
+  "$(echo "$PROFILE_A" | jq -r .wins)"
+check "档案列出满 5 局历史" "5" "$(echo "$PROFILE_A" | jq -r '.recent | length')"
+check "查无此人返回 404" "404" \
+  "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/players/00000000-0000-0000-0000-0000000000ff")"
+check "非法玩家编号返回 400" "400" \
+  "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/players/not-a-uuid")"
+
 echo
 if [ "$FAIL" -eq 0 ]; then
   printf '\033[32m全部 %d 项通过\033[0m\n' "$PASS"

@@ -21,7 +21,7 @@ use tower_http::services::ServeDir;
 use uuid::Uuid;
 
 use crate::{
-    db::{self, GameSnapshot},
+    db::{self, GameSnapshot, PlayerProfile},
     error::AppError,
     events::{AppState, GameEvent},
 };
@@ -44,6 +44,7 @@ pub fn router(state: AppState, static_dir: PathBuf) -> Router {
         .route("/api/games/{code}/replay", get(replay))
         .route("/api/games/{code}/events", get(game_events))
         .route("/api/leaderboard", get(leaderboard))
+        .route("/api/players/{id}", get(player_profile))
         .merge(writes)
         .fallback_service(ServeDir::new(static_dir).append_index_html_on_directories(true))
         .with_state(state)
@@ -326,6 +327,19 @@ async fn leaderboard(State(app): State<AppState>) -> Result<Json<Value>, AppErro
         "entries": entries,
         "min_games": db::MIN_RANKED_GAMES,
     })))
+}
+
+/// 单个玩家的战绩档案：总战绩 + 最近 20 局。
+///
+/// 为什么单独一刀：战绩榜只能回答"谁排第一"，回答不了"这人最近下得怎么样"。
+/// 榜单上点一行就该看到这个 —— 否则那个榜只是一张壁纸。
+async fn player_profile(
+    State(app): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<PlayerProfile>, AppError> {
+    let player_id =
+        Uuid::parse_str(id.trim()).map_err(|_| AppError::bad_request("玩家编号不是合法的 UUID"))?;
+    Ok(Json(app.store.player_profile(player_id).await?))
 }
 
 fn normalize_code(raw: &str) -> Result<String, AppError> {

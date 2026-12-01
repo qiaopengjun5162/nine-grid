@@ -20,7 +20,9 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::{
-    db::{BOT_ID, GameSnapshot, LeaderboardEntry, MoveView, Seat, Seats},
+    db::{
+        BOT_ID, GameSnapshot, LeaderboardEntry, MoveView, PlayerGame, PlayerProfile, Seat, Seats,
+    },
     error::AppError,
 };
 
@@ -64,6 +66,9 @@ pub trait GameStore: Send + Sync + std::fmt::Debug {
     fn snapshot<'a>(&'a self, code: &'a str) -> Fut<'a, GameSnapshot>;
 
     fn leaderboard<'a>(&'a self) -> Fut<'a, Vec<LeaderboardEntry>>;
+
+    /// 单个玩家的战绩档案；没有这个人返回 [`AppError::NotFound`]。
+    fn player_profile<'a>(&'a self, player_id: Uuid) -> Fut<'a, PlayerProfile>;
 }
 
 /// 生产实现：薄薄一层委托给 `db.rs`，行为与拆分前逐字一致。
@@ -143,6 +148,10 @@ impl GameStore for PgStore {
 
     fn leaderboard(&self) -> Fut<'_, Vec<LeaderboardEntry>> {
         Box::pin(async move { crate::db::leaderboard(&self.pool).await })
+    }
+
+    fn player_profile<'a>(&'a self, player_id: Uuid) -> Fut<'a, PlayerProfile> {
+        Box::pin(async move { crate::db::player_profile(&self.pool, player_id).await })
     }
 }
 
@@ -228,6 +237,94 @@ impl InMemoryStore {
         } else {
             None
         }
+    }
+
+    /// 把一个玩家的所有终局摊成档案。统计口径与 SQL 版一致：
+    /// 只算真人对真人，人机局仍列在最近对局里但打标记。
+    fn profile_of(
+        games: &HashMap<String, MemGame>,
+        player_id: Uuid,
+    ) -> Result<PlayerProfile, AppError> {
+        let mut found = false;
+        let mut handle: Option<String> = None;
+        let mut finished: Vec<(&String, &MemGame, Mark)> = Vec::new();
+
+        for (code, game) in games {
+            let Some(mark) = Self::seat_of(game, player_id) else {
+                continue;
+            };
+            found = true;
+            let seat = if matches!(mark, Mark::O) {
+                game.o.as_ref()
+            } else {
+                game.x.as_ref()
+            };
+            if let Some(name) = seat.and_then(|s| s.handle.clone()) {
+                handle = Some(name);
+            }
+            if game.state.is_over() {
+                finished.push((code, game, mark));
+            }
+        }
+
+        if !found {
+            return Err(AppError::NotFound);
+        }
+
+        // 房间码递增生成，倒序即"最近的在前"
+        finished.sort_by(|a, b| b.0.cmp(a.0));
+        finished.truncate(usize::try_from(crate::db::RECENT_GAMES).unwrap_or(20));
+
+        let (mut played, mut wins, mut draws) = (0_i64, 0_i64, 0_i64);
+        let recent = finished
+            .iter()
+            .map(|(code, game, mark)| {
+                let opponent = if matches!(mark, Mark::O) {
+                    game.x.as_ref()
+                } else {
+                    game.o.as_ref()
+                };
+                let opponent_is_bot = opponent.is_some_and(|s| s.is_bot);
+                let outcome = crate::db::outcome_of(game.state, *mark);
+                // 人机局不进胜率，和战绩榜同一把尺子
+                if !opponent_is_bot {
+                    played += 1;
+                    match outcome {
+                        "win" => wins += 1,
+                        "draw" => draws += 1,
+                        _ => {}
+                    }
+                }
+                PlayerGame {
+                    code: (*code).clone(),
+                    state: game.state.as_str(),
+                    your_mark: if matches!(mark, Mark::O) { "O" } else { "X" },
+                    result: outcome,
+                    opponent: opponent.and_then(|s| s.handle.clone()),
+                    opponent_is_bot,
+                    plies: i16::try_from(game.moves.len()).unwrap_or(i16::MAX),
+                    played_on: String::new(),
+                }
+            })
+            .collect();
+
+        Ok(PlayerProfile {
+            player_id,
+            display_name: handle.clone(),
+            handle,
+            played,
+            wins,
+            losses: played - wins - draws,
+            draws,
+            win_rate: if played > 0 {
+                wins as f64 / played as f64
+            } else {
+                0.0
+            },
+            ranked: played >= crate::db::MIN_RANKED_GAMES,
+            min_games: crate::db::MIN_RANKED_GAMES,
+            recent,
+        })
     }
 }
 
@@ -379,5 +476,17 @@ impl GameStore for InMemoryStore {
 
     fn leaderboard(&self) -> Fut<'_, Vec<LeaderboardEntry>> {
         Box::pin(async { Ok(Vec::new()) })
+    }
+
+    /// 内存版档案：直接扫自己的对局表。
+    ///
+    /// 与生产实现的差异只有两处，都写在这里而不是藏起来：
+    /// 没有真实时间（所以 `played_on` 为空，页面显示「—」），
+    /// 名字不做同名消歧（榜本身是空的，没有"榜上第几个小明"这回事）。
+    fn player_profile<'a>(&'a self, player_id: Uuid) -> Fut<'a, PlayerProfile> {
+        Box::pin(async move {
+            let games = self.games.lock().expect("内存存储锁被污染");
+            Self::profile_of(&games, player_id)
+        })
     }
 }

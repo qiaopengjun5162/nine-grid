@@ -513,6 +513,191 @@ pub fn disambiguate_handles(entries: &mut [LeaderboardEntry]) {
     }
 }
 
+/// 单个玩家的战绩档案：总战绩 + 最近几局。
+///
+/// 「战绩」的口径与战绩榜严格一致：**只算真人对真人**。人机局不进统计，
+/// 但仍然出现在最近对局里并打上标记 —— 少下一局不该让页面看起来空空的，
+/// 而把机器人算进胜率又会让数字失去意义。
+#[derive(Debug, Serialize)]
+pub struct PlayerProfile {
+    pub player_id: Uuid,
+    pub handle: Option<String>,
+    /// 与战绩榜一致的名字（同名带 `#2` 后缀）；没上榜就是 `handle` 本身
+    pub display_name: Option<String>,
+    pub played: i64,
+    pub wins: i64,
+    pub losses: i64,
+    pub draws: i64,
+    /// 胜率，0.0–1.0；前端自己乘 100 显示
+    pub win_rate: f64,
+    /// 场次是否够上榜（口径同战绩榜）
+    pub ranked: bool,
+    /// 上榜门槛。页面要显示「还差几局」，数字不该在前端再抄一份
+    pub min_games: i64,
+    pub recent: Vec<PlayerGame>,
+}
+
+/// 档案里的一局。
+#[derive(Debug, Serialize)]
+pub struct PlayerGame {
+    pub code: String,
+    /// 终局状态：`o_won` / `x_won` / `draw`
+    pub state: &'static str,
+    /// 你在这局执什么子：`O` / `X`
+    pub your_mark: &'static str,
+    /// `win` / `loss` / `draw`
+    pub result: &'static str,
+    /// 对手昵称；没填昵称就是 `None`，前端退回短 id
+    pub opponent: Option<String>,
+    pub opponent_is_bot: bool,
+    pub plies: i16,
+    /// UTC 日期，`YYYY-MM-DD`
+    pub played_on: String,
+}
+
+/// 一局的胜负归属：只认「你的子有没有连成线」。
+///
+/// 抽成纯函数是为了能被单测盯住 —— 这是页面上唯一一处「谁赢了」的判断，
+/// 但它仍然不是规则：`state` 是服务端算好的终局，这里只做视角转换（我方 / 对方）。
+pub const fn outcome_of(state: GameState, mark: Mark) -> &'static str {
+    match (state, mark) {
+        (GameState::Draw, _) => "draw",
+        (GameState::OWon, Mark::O) | (GameState::XWon, Mark::X) => "win",
+        (GameState::OWon, Mark::X) | (GameState::XWon, Mark::O) => "loss",
+        // 没下完的局不会进档案（SQL 和内存实现都过滤了），这里给中性值，
+        // 而不是让"还没下完"看起来像"输了"
+        (GameState::Waiting | GameState::InProgress, _) => "pending",
+    }
+}
+
+const fn mark_label(mark: Mark) -> &'static str {
+    match mark {
+        Mark::O => "O",
+        Mark::X => "X",
+    }
+}
+
+/// 档案里"最近几局"最多列几盘。够看出状态，又不至于让页面变成流水账。
+pub const RECENT_GAMES: i64 = 20;
+
+/// 读一个玩家的战绩档案。查不到这个人返回 [`AppError::NotFound`]。
+pub async fn player_profile(pool: &PgPool, player_id: Uuid) -> Result<PlayerProfile, AppError> {
+    let handle: Option<String> = sqlx::query("select handle from players where id = $1")
+        .bind(player_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(AppError::NotFound)?
+        .try_get("handle")?;
+
+    let stats = sqlx::query(
+        "with human_games as (
+            select g.state, me.mark
+              from game_players me
+              join games g on g.id = me.game_id
+             where me.player_id = $1
+               and g.state in ('o_won', 'x_won', 'draw')
+               -- 人机局整局排除，和战绩榜同一把尺子
+               and not exists (
+                    select 1 from game_players b
+                     where b.game_id = g.id and b.player_id = $2
+               )
+         )
+         select count(*)::bigint as played,
+                count(*) filter (
+                  where (state = 'o_won' and mark = 1)
+                     or (state = 'x_won' and mark = 2)
+                )::bigint as wins,
+                count(*) filter (where state = 'draw')::bigint as draws
+           from human_games",
+    )
+    .bind(player_id)
+    .bind(BOT_ID)
+    .fetch_one(pool)
+    .await?;
+
+    let played: i64 = stats.try_get("played")?;
+    let wins: i64 = stats.try_get("wins")?;
+    let draws: i64 = stats.try_get("draws")?;
+
+    let recent = sqlx::query(
+        "select g.code,
+                g.state,
+                g.plies,
+                me.mark,
+                to_char(g.updated_at at time zone 'utc', 'YYYY-MM-DD') as played_on,
+                exists (
+                    select 1 from game_players b
+                     where b.game_id = g.id and b.player_id = $2
+                ) as vs_bot,
+                (
+                    select p.handle
+                      from game_players op
+                      join players p on p.id = op.player_id
+                     where op.game_id = g.id and op.player_id <> $1
+                     limit 1
+                ) as opponent
+           from game_players me
+           join games g on g.id = me.game_id
+          where me.player_id = $1
+            and g.state in ('o_won', 'x_won', 'draw')
+          order by g.updated_at desc
+          limit $3",
+    )
+    .bind(player_id)
+    .bind(BOT_ID)
+    .bind(RECENT_GAMES)
+    .fetch_all(pool)
+    .await?;
+
+    let mut games = Vec::with_capacity(recent.len());
+    for row in &recent {
+        let state_text: String = row.try_get("state")?;
+        let state = state_text
+            .parse::<GameState>()
+            .map_err(|_| AppError::Internal(format!("数据库里存在未知状态 {state_text}")))?;
+        let mark_code: i16 = row.try_get("mark")?;
+        let mark = if mark_code == 1 { Mark::O } else { Mark::X };
+        games.push(PlayerGame {
+            code: row.try_get("code")?,
+            state: state.as_str(),
+            your_mark: mark_label(mark),
+            result: outcome_of(state, mark),
+            opponent: row.try_get("opponent")?,
+            opponent_is_bot: row.try_get::<bool, _>("vs_bot")?,
+            plies: row.try_get("plies")?,
+            played_on: row.try_get("played_on")?,
+        });
+    }
+
+    // 名字跟战绩榜保持一致：从榜上取消歧后的显示名，没上榜就用他自己的昵称。
+    // 多跑一条 50 行的聚合查询，换「点进详情不会突然少了个 #2」。
+    let mut board = leaderboard(pool).await?;
+    disambiguate_handles(&mut board);
+    let display_name = board
+        .iter()
+        .find(|entry| entry.player_id == player_id)
+        .and_then(|entry| entry.display_name.clone())
+        .or_else(|| handle.clone());
+
+    Ok(PlayerProfile {
+        player_id,
+        handle,
+        display_name,
+        played,
+        wins,
+        losses: played - wins - draws,
+        draws,
+        win_rate: if played > 0 {
+            wins as f64 / played as f64
+        } else {
+            0.0
+        },
+        ranked: played >= MIN_RANKED_GAMES,
+        min_games: MIN_RANKED_GAMES,
+        recent: games,
+    })
+}
+
 /// 读一局的完整快照（棋盘由棋谱重放得出）
 pub async fn snapshot(pool: &PgPool, code: &str) -> Result<GameSnapshot, AppError> {
     let row = sqlx::query("select * from games where code = $1")
@@ -732,6 +917,20 @@ mod tests {
         let mut rows = vec![entry(None), entry(Some("小明")), entry(None)];
         disambiguate_handles(&mut rows);
         assert_eq!(names(&rows), vec![None, Some("小明"), None]);
+    }
+
+    #[test]
+    fn outcome_is_always_from_your_side() {
+        // 同一局换个视角看，结果必须跟着座位翻过来
+        assert_eq!(outcome_of(GameState::OWon, Mark::O), "win");
+        assert_eq!(outcome_of(GameState::OWon, Mark::X), "loss");
+        assert_eq!(outcome_of(GameState::XWon, Mark::X), "win");
+        assert_eq!(outcome_of(GameState::XWon, Mark::O), "loss");
+        assert_eq!(outcome_of(GameState::Draw, Mark::O), "draw");
+        assert_eq!(outcome_of(GameState::Draw, Mark::X), "draw");
+        // 没下完的局不进档案；就算误传进来，也不能显示成"输"
+        assert_eq!(outcome_of(GameState::InProgress, Mark::O), "pending");
+        assert_eq!(outcome_of(GameState::Waiting, Mark::X), "pending");
     }
 
     #[test]

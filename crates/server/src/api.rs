@@ -317,8 +317,11 @@ fn event_to_sse(event: GameEvent) -> Event {
 /// 战绩榜：只统计真人对真人的对局（机器人对局不进榜，避免刷榜）。
 ///
 /// `min_games` 一并返回，前端才能把「还没人满 5 局」和「一局都没下过」区分开。
+/// 同名消歧放在这一层做，而不是各自的 store 里 —— 否则换一个 store 实现
+/// （内存版、将来的只读副本）就漏了，榜单长相会和存储实现绑定。
 async fn leaderboard(State(app): State<AppState>) -> Result<Json<Value>, AppError> {
-    let entries = app.store.leaderboard().await?;
+    let mut entries = app.store.leaderboard().await?;
+    db::disambiguate_handles(&mut entries);
     Ok(Json(json!({
         "entries": entries,
         "min_games": db::MIN_RANKED_GAMES,

@@ -154,11 +154,13 @@ LB_B=$(uuidgen | tr 'A-Z' 'a-z')
 LB_SOLO=$(uuidgen | tr 'A-Z' 'a-z')
 
 # 只下一局时不能上榜（门槛 5 局），下满 5 局才出现 —— 顺带验证门槛真的生效
+# 两个玩家刻意用同一个昵称：榜单上必须能分清谁是谁（A-09 的剩余项）
+SAME_HANDLE="同名"
 play_one_human_game() {
-  LVIEW=$(post /api/games "{\"player_id\":\"$LB_A\"}")
+  LVIEW=$(post /api/games "{\"player_id\":\"$LB_A\",\"handle\":\"$SAME_HANDLE\"}")
   LC=$(echo "$LVIEW" | jq -r .code)
   TLA=$(echo "$LVIEW" | jq -r .seat_token)
-  TLB=$(post "/api/games/$LC/join" "{\"player_id\":\"$LB_B\"}" | jq -r .seat_token)
+  TLB=$(post "/api/games/$LC/join" "{\"player_id\":\"$LB_B\",\"handle\":\"$SAME_HANDLE\"}" | jq -r .seat_token)
   for P in 0 3 1 4 2; do
     if [ "$P" = 0 ] || [ "$P" = 1 ] || [ "$P" = 2 ]; then WHO=$LB_A; TK=$TLA; else WHO=$LB_B; TK=$TLB; fi
     post "/api/games/$LC/moves" "{\"player_id\":\"$WHO\",\"position\":$P,\"seat_token\":\"$TK\"}" > /dev/null
@@ -182,6 +184,15 @@ check "满 5 局后进榜且战绩为 5 局" "5" \
   "$(echo "$LB_FRESH" | jq -r --arg id "$LB_A" '.entries[] | select(.player_id==$id) | .played')"
 check "人机局不进战绩榜" "false" \
   "$(echo "$LB_FRESH" | jq -e --arg id "$LB_SOLO" '.entries[] | select(.player_id==$id)' >/dev/null && echo true || echo false)"
+
+# 同名消歧：榜单上两个「同名」必须能区分开，但各自 handle 仍是原样（改名的依据）
+NAME_A=$(echo "$LB_FRESH" | jq -r --arg id "$LB_A" '.entries[] | select(.player_id==$id) | .display_name')
+NAME_B=$(echo "$LB_FRESH" | jq -r --arg id "$LB_B" '.entries[] | select(.player_id==$id) | .display_name')
+check "同名玩家显示名不重复" "true" "$([ -n "$NAME_A" ] && [ "$NAME_A" != "$NAME_B" ] && echo true || echo false)"
+check "显示名保留原昵称前缀" "true" \
+  "$(case "$NAME_A$NAME_B" in *"$SAME_HANDLE"*) echo true ;; *) echo false ;; esac)"
+check "handle 不被后缀污染" "$SAME_HANDLE" \
+  "$(echo "$LB_FRESH" | jq -r --arg id "$LB_A" '.entries[] | select(.player_id==$id) | .handle')"
 
 echo
 if [ "$FAIL" -eq 0 ]; then

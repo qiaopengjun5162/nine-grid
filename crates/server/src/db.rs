@@ -397,6 +397,9 @@ async fn record_move(
 pub struct LeaderboardEntry {
     pub player_id: Uuid,
     pub handle: Option<String>,
+    /// 榜单上真正显示的名字：同名玩家会被加上 `#2`、`#3` 后缀，由
+    /// [`disambiguate_handles`] 填。`handle` 保持原样，作为「他自己写的名字」。
+    pub display_name: Option<String>,
     pub played: i64,
     pub wins: i64,
     pub losses: i64,
@@ -470,6 +473,7 @@ pub async fn leaderboard(pool: &PgPool) -> Result<Vec<LeaderboardEntry>, AppErro
             Ok(LeaderboardEntry {
                 player_id: row.try_get("player_id")?,
                 handle: row.try_get("handle")?,
+                display_name: None,
                 played,
                 wins,
                 losses: row.try_get("losses")?,
@@ -482,6 +486,31 @@ pub async fn leaderboard(pool: &PgPool) -> Result<Vec<LeaderboardEntry>, AppErro
             })
         })
         .collect::<Result<Vec<_>, sqlx::Error>>()?)
+}
+
+/// 给同名玩家消歧：榜单上第二个「小明」显示成「小明#2」。
+///
+/// 为什么不在 `handle` 上加唯一约束：昵称只是显示名，撞名是常事，
+/// 为了消除显示歧义去拦住注册，是把成本转嫁给用户。也不能「先注册先占」——
+/// 榜单是按胜率排的，谁排在前面谁拿干净的名字，才和用户看到的顺序一致。
+///
+/// 已知边界：如果有人真把昵称起成「小明#2」，而榜上恰好有两个「小明」，
+/// 会出现两行看起来同名的记录。属于小概率文案撞车，不引入转义（转义更难读）。
+pub fn disambiguate_handles(entries: &mut [LeaderboardEntry]) {
+    let mut used: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for entry in entries.iter_mut() {
+        let Some(handle) = entry.handle.clone() else {
+            entry.display_name = None;
+            continue;
+        };
+        let seen = used.entry(handle.clone()).or_insert(0);
+        *seen += 1;
+        entry.display_name = Some(if *seen == 1 {
+            handle
+        } else {
+            format!("{handle}#{seen}")
+        });
+    }
 }
 
 /// 读一局的完整快照（棋盘由棋谱重放得出）
@@ -647,4 +676,68 @@ fn row_to_game(row: &PgRow) -> Result<GameRow, AppError> {
         version: row.try_get("version")?,
         bot_difficulty,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 造一条只用于消歧测试的榜单记录；其余字段与消歧无关。
+    fn entry(handle: Option<&str>) -> LeaderboardEntry {
+        LeaderboardEntry {
+            player_id: Uuid::nil(),
+            handle: handle.map(str::to_owned),
+            display_name: None,
+            played: 5,
+            wins: 3,
+            losses: 2,
+            draws: 0,
+            win_rate: 0.6,
+        }
+    }
+
+    fn names(entries: &[LeaderboardEntry]) -> Vec<Option<&str>> {
+        entries.iter().map(|e| e.display_name.as_deref()).collect()
+    }
+
+    #[test]
+    fn keeps_unique_handles_untouched() {
+        let mut rows = vec![entry(Some("阿甲")), entry(Some("阿乙"))];
+        disambiguate_handles(&mut rows);
+        assert_eq!(names(&rows), vec![Some("阿甲"), Some("阿乙")]);
+    }
+
+    #[test]
+    fn suffixes_duplicates_in_rank_order() {
+        // 排序由 SQL 决定，函数只按拿到的顺序编号：谁排前面谁拿干净名字
+        let mut rows = vec![entry(Some("小明")), entry(Some("小明")), entry(Some("小明"))];
+        disambiguate_handles(&mut rows);
+        assert_eq!(
+            names(&rows),
+            vec![Some("小明"), Some("小明#2"), Some("小明#3")]
+        );
+    }
+
+    #[test]
+    fn leaves_handle_alone_so_owner_can_still_rename() {
+        let mut rows = vec![entry(Some("小明")), entry(Some("小明"))];
+        disambiguate_handles(&mut rows);
+        // handle 是他自己写的名字，显示名只是榜单上的临时后缀
+        assert_eq!(rows[1].handle.as_deref(), Some("小明"));
+        assert_eq!(rows[1].display_name.as_deref(), Some("小明#2"));
+    }
+
+    #[test]
+    fn nameless_entries_stay_nameless() {
+        let mut rows = vec![entry(None), entry(Some("小明")), entry(None)];
+        disambiguate_handles(&mut rows);
+        assert_eq!(names(&rows), vec![None, Some("小明"), None]);
+    }
+
+    #[test]
+    fn empty_board_is_fine() {
+        let mut rows: Vec<LeaderboardEntry> = Vec::new();
+        disambiguate_handles(&mut rows);
+        assert!(rows.is_empty());
+    }
 }

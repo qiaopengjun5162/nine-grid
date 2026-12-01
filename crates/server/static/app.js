@@ -1,16 +1,36 @@
 // 九宫棋前端：只负责「渲染服务端给的局面」和「发送落子意图」。
 // 这里刻意不做胜负判定 —— 规则只存在于 Rust 的 nine-grid-core 里。
-// 唯一涉及规则的代码是下面的 WIN_LINES，它只用来给获胜的三格加高亮，纯装饰。
+//
+// 拆分约定（按"知道多少"分，不按"文件多大"分）：
+//   js/identity.js   我在这台设备上是谁（player_id / 昵称 / 座位凭证）
+//   js/net.js        怎么跟服务端说话（唯一一处 fetch + 错误翻译）
+//   js/sound.js      声音怎么响（WebAudio 合成）
+//   js/board.js      九格长什么样、键盘怎么走（纯装饰 + 三个只读判断）
+//   js/leaderboard.js 榜单怎么显示
+//   app.js           只剩编排：谁在什么时候调用上面的东西
+// 这样新加一个页面时，能只拿走 identity + net，不必把整盘棋的渲染也带上。
 
-const PLAYER_KEY = "nine-grid-player-id";
-const HANDLE_KEY = "nine-grid-handle";
-const SEEN_KEY = "nine-grid-welcomed";
-const SOUND_KEY = "nine-grid-sound";
-const WIN_LINES = [
-  [0, 1, 2], [3, 4, 5], [6, 7, 8],
-  [0, 3, 6], [1, 4, 7], [2, 5, 8],
-  [0, 4, 8], [2, 4, 6],
-];
+import {
+  ensurePlayerId,
+  getHandle,
+  hasSeenWelcome,
+  markWelcomeSeen,
+  rememberSeat,
+  seatToken,
+  setHandle,
+} from "./js/identity.js";
+import { api } from "./js/net.js";
+import { chime, clack, sigh, sound, syncSoundButton, toggleSound } from "./js/sound.js";
+import {
+  bindBoardKeys,
+  bindParallax,
+  buildBoard,
+  canPlay as canPlace,
+  isOver,
+  shortId,
+  winningCells,
+} from "./js/board.js";
+import { loadLeaderboard } from "./js/leaderboard.js";
 
 const ui = {
   welcome: document.getElementById("welcome"),
@@ -45,6 +65,7 @@ const ui = {
   moveList: document.getElementById("move-list"),
   newBtn: document.getElementById("new-btn"),
   toast: document.getElementById("toast"),
+  leaderboardBody: document.getElementById("leaderboard-body"),
 };
 
 const state = {
@@ -58,299 +79,12 @@ const state = {
   renderedPlies: 0,
 };
 
-const sound = {
-  on: localStorage.getItem(SOUND_KEY) !== "off",
-  ctx: null,
-};
-
-function ensurePlayerId() {
-  let id = localStorage.getItem(PLAYER_KEY);
-  if (!id) {
-    id = crypto.randomUUID ? crypto.randomUUID() : fallbackId();
-    localStorage.setItem(PLAYER_KEY, id);
-  }
-  return id;
-}
-
-// ── 座位凭证 ──
-// 建局 / 入座时服务端签发一次，之后每次落子都要带上。
-// 它只保护「这一个座位」，不是身份体系：换台设备打开同一局，能看不能下。
-const seatKey = (code) => `ninegrid-seat-${code}`;
-
-function rememberSeat(code, token) {
-  if (!code || !token) return;
-  try {
-    localStorage.setItem(seatKey(code), token);
-  } catch {
-    // 隐私模式下写不进去就算了，这一局还能下完，只是刷新后要重开
-  }
-}
-
-function seatToken(code) {
-  try {
-    return localStorage.getItem(seatKey(code)) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function fallbackId() {
-  return "p-" + Math.random().toString(16).slice(2) + Date.now().toString(16);
-}
-
-// ── 昵称 ──
-// 只用于战绩榜显示，不参与身份判断：改个名字不会换座位，也不会继承别人的战绩。
-// 留空就退回用 player_id 前几位，和以前一样。
-function getHandle() {
-  try {
-    return (localStorage.getItem(HANDLE_KEY) || "").trim().slice(0, 12);
-  } catch {
-    return "";
-  }
-}
-
-function setHandle(name) {
-  const clean = (name || "").trim().slice(0, 12);
-  try {
-    if (clean) localStorage.setItem(HANDLE_KEY, clean);
-    else localStorage.removeItem(HANDLE_KEY);
-  } catch {
-    // 隐私模式：这一局照常能下，只是名字记不住
-  }
-  return clean;
-}
-
-async function api(path, { method = "GET", body } = {}) {
-  let res;
-  try {
-    res = await fetch(path, {
-      method,
-      headers: body ? { "content-type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    // fetch 只在网络层失败时 reject：断网、服务没起、被墙都落在这里。
-    // 不给用户看 "Failed to fetch"，直接说该做什么。
-    const err = new Error("连不上服务器：检查网络，或确认本地服务已经启动");
-    err.code = "network";
-    throw err;
-  }
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    data = null;
-  }
-  if (!res.ok) {
-    const err = new Error(data?.error?.message ?? `请求失败（${res.status}）`);
-    err.code = data?.error?.code;
-    err.status = res.status;
-    throw err;
-  }
-  return data;
-}
+const canPlay = (view, index) => canPlace(view, index, state.busy);
 
 const fetchView = (code) =>
   api(`/api/games/${encodeURIComponent(code)}?player_id=${encodeURIComponent(state.playerId)}`);
 
-const isOver = (value) => ["o_won", "x_won", "draw"].includes(value);
-
-function shortId(id) {
-  return id ? id.slice(0, 4).toUpperCase() : "—";
-}
-
-// ── 声音：全部由 WebAudio 现场合成，不下载任何音频文件 ──
-// 木质叩击 = 一段快速衰减的噪声（木头表面的摩擦）+ 一个下滑的低频（木块落定的闷响）。
-function audioContext() {
-  if (!sound.on) return null;
-  if (!sound.ctx) {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    sound.ctx = new Ctx();
-  }
-  if (sound.ctx.state === "suspended") sound.ctx.resume();
-  return sound.ctx;
-}
-
-function clack(scale = 1) {
-  const ctx = audioContext();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const length = Math.floor(ctx.sampleRate * 0.12);
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const channel = buffer.getChannelData(0);
-  for (let i = 0; i < length; i += 1) {
-    channel[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 8);
-  }
-
-  const noise = ctx.createBufferSource();
-  noise.buffer = buffer;
-  const band = ctx.createBiquadFilter();
-  band.type = "bandpass";
-  band.frequency.value = 760;
-  band.Q.value = 1.1;
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.value = 0.3 * scale;
-  noise.connect(band).connect(noiseGain).connect(ctx.destination);
-  noise.start(now);
-
-  const thud = ctx.createOscillator();
-  thud.type = "triangle";
-  thud.frequency.setValueAtTime(190, now);
-  thud.frequency.exponentialRampToValueAtTime(70, now + 0.13);
-  const thudGain = ctx.createGain();
-  thudGain.gain.setValueAtTime(0.15 * scale, now);
-  thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-  thud.connect(thudGain).connect(ctx.destination);
-  thud.start(now);
-  thud.stop(now + 0.2);
-}
-
-// 三连：三个上行泛音，像木槌轻敲三下
-function chime() {
-  const ctx = audioContext();
-  if (!ctx) return;
-  const start = ctx.currentTime;
-  [523.25, 659.25, 783.99].forEach((frequency, index) => {
-    const at = start + index * 0.11;
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.value = frequency;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.12, at + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.75);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(at);
-    osc.stop(at + 0.8);
-  });
-}
-
-// 平局：两声下沉
-function sigh() {
-  const ctx = audioContext();
-  if (!ctx) return;
-  const start = ctx.currentTime;
-  [392, 294].forEach((frequency, index) => {
-    const at = start + index * 0.16;
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.value = frequency;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(0.1, at + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + 0.6);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(at);
-    osc.stop(at + 0.65);
-  });
-}
-
-function syncSoundButton() {
-  ui.soundBtn.textContent = sound.on ? "声响 · 开" : "声响 · 关";
-  ui.soundBtn.setAttribute("aria-pressed", String(sound.on));
-}
-
-// ── 棋盘 ──
-function buildBoard() {
-  ui.board.innerHTML = "";
-  for (let index = 0; index < 9; index += 1) {
-    const cell = document.createElement("button");
-    cell.type = "button";
-    cell.className = "cell";
-    cell.dataset.index = String(index);
-    cell.addEventListener("click", () => onCellClick(index));
-    ui.board.appendChild(cell);
-  }
-}
-
-// 指针移动改变透视角度：棋盘像放在桌上，看的人稍微挪一下身子。
-// 纯装饰，所以用 rAF 节流，且不阻断页面滚动（.stage 设了 touch-action: pan-y）。
-function bindParallax() {
-  const baseTilt = Number.parseFloat(
-    getComputedStyle(ui.board).getPropertyValue("--tilt-x"),
-  ) || 15;
-  let frame = 0;
-
-  const apply = (nx, ny) => {
-    ui.board.style.setProperty("--tilt-x", `${(baseTilt - ny * 7).toFixed(2)}deg`);
-    ui.board.style.setProperty("--tilt-z", `${(nx * 4).toFixed(2)}deg`);
-    ui.board.style.setProperty("--shift-x", `${(nx * 5).toFixed(2)}px`);
-  };
-
-  ui.stage.addEventListener("pointermove", (event) => {
-    const box = ui.stage.getBoundingClientRect();
-    const nx = (event.clientX - box.left) / box.width - 0.5;
-    const ny = (event.clientY - box.top) / box.height - 0.5;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => apply(nx, ny));
-  });
-
-  const rest = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => apply(0, 0));
-  };
-  ui.stage.addEventListener("pointerleave", rest);
-  ui.stage.addEventListener("pointercancel", rest);
-}
-
-// 方向键在九格间移动焦点，回车/空格由按钮本身负责落子。
-// 行、列都循环，所以从右下按右键会回到左下，不用记边界。
-function bindBoardKeys() {
-  const moves = {
-    ArrowUp: [-1, 0],
-    ArrowDown: [1, 0],
-    ArrowLeft: [0, -1],
-    ArrowRight: [0, 1],
-  };
-
-  ui.board.addEventListener("keydown", (event) => {
-    const cells = Array.from(ui.board.children);
-    const current = cells.indexOf(document.activeElement);
-    if (current < 0) return;
-
-    let row = Math.floor(current / 3);
-    let col = current % 3;
-
-    if (event.key === "Home") {
-      row = 0;
-      col = 0;
-    } else if (event.key === "End") {
-      row = 2;
-      col = 2;
-    } else if (moves[event.key]) {
-      const [dRow, dCol] = moves[event.key];
-      row = (row + dRow + 3) % 3;
-      col = (col + dCol + 3) % 3;
-    } else {
-      return;
-    }
-
-    event.preventDefault();
-    cells[row * 3 + col].focus();
-  });
-}
-
-function canPlay(view, index) {
-  return Boolean(
-    view &&
-      !state.busy &&
-      view.state === "in_progress" &&
-      view.you &&
-      view.turn === view.you &&
-      !view.board[index],
-  );
-}
-
-function winningCells(view) {
-  if (view.state !== "o_won" && view.state !== "x_won") return [];
-  const mark = view.state === "o_won" ? "O" : "X";
-  return (
-    WIN_LINES.find(
-      ([a, b, c]) => view.board[a] === mark && view.board[b] === mark && view.board[c] === mark,
-    ) ?? []
-  );
-}
+const DIFFICULTY_LABEL = { easy: "简单", medium: "中等", hard: "困难" };
 
 function render(view) {
   const previous = state.view;
@@ -385,8 +119,6 @@ function renderSeats(view) {
   ui.seatO.classList.toggle("active", view.state === "in_progress" && view.turn === "O");
   ui.seatX.classList.toggle("active", view.state === "in_progress" && view.turn === "X");
 }
-
-const DIFFICULTY_LABEL = { easy: "简单", medium: "中等", hard: "困难" };
 
 // 座位怎么显示：自己 → 你；机器人 → 机器人（带档位）；真人 → 昵称或短 id
 function seatLabel(seat, you, mark, view) {
@@ -448,10 +180,7 @@ function renderBoard(view) {
 
     const row = Math.floor(index / 3) + 1;
     const col = (index % 3) + 1;
-    cell.setAttribute(
-      "aria-label",
-      `第 ${row} 行第 ${col} 列，${mark ? `已有 ${mark}` : "空"}`,
-    );
+    cell.setAttribute("aria-label", `第 ${row} 行第 ${col} 列，${mark ? `已有 ${mark}` : "空"}`);
   });
 
   if (latest >= 0) clack(1);
@@ -593,8 +322,7 @@ async function seatBot() {
       },
     });
     render(view);
-    const label = { easy: "简单", medium: "中等", hard: "困难" }[difficulty] ?? difficulty;
-    toast(`机器人（${label}）执 X 入座，你先走`);
+    toast(`机器人（${DIFFICULTY_LABEL[difficulty] ?? difficulty}）执 X 入座，你先走`);
   } catch (err) {
     toast(err.message);
   } finally {
@@ -636,7 +364,8 @@ function showLobbyError(code, err) {
   if (!ui.lobbyError) return;
   let message;
   if (err.code === "network") {
-    message = "连不上服务器。本地版要先启动服务（just up，或 cargo run -p nine-grid-server）；只想看链上的话，去「链上对局」。";
+    message =
+      "连不上服务器。本地版要先启动服务（just up，或 cargo run -p nine-grid-server）；只想看链上的话，去「链上对局」。";
   } else if (err.status === 404) {
     message = `房间码 ${code} 不存在。检查六位码有没有输错，或让房主重新发一次邀请链接。`;
   } else if (err.status === 429) {
@@ -687,53 +416,9 @@ function showWelcome(mode) {
 function saveHandleFromInput() {
   const name = setHandle(ui.welcomeName ? ui.welcomeName.value : "");
   if (ui.welcomeName) ui.welcomeName.value = name;
-  try {
-    localStorage.setItem(SEEN_KEY, "1");
-  } catch {
-    // 记不住也没关系，下次再看一遍引导
-  }
+  markWelcomeSeen();
   syncPlayerChip();
   return name;
-}
-
-function hasSeenWelcome() {
-  try {
-    return localStorage.getItem(SEEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-// ── 战绩榜：只统计真人对真人，数据来自 /api/leaderboard ──
-async function loadLeaderboard() {
-  const body = document.getElementById("leaderboard-body");
-  if (!body) return;
-  try {
-    const data = await api("/api/leaderboard");
-    const entries = data.entries ?? [];
-    const minGames = data.min_games ?? 5;
-    if (entries.length === 0) {
-      // 「一局都没下过」和「有人下过但没满门槛」是两件事，别混成一句话
-      body.innerHTML = `<tr><td colspan="4" class="board-empty">还没有人打满 ${minGames} 局真人对局（满 ${minGames} 局才上榜）</td></tr>`;
-      return;
-    }
-    body.innerHTML = entries
-      .map((entry, index) => {
-        const name = entry.handle || entry.player_id.slice(0, 6).toUpperCase();
-        const record = `${entry.wins} 胜 / ${entry.losses} 负 / ${entry.draws} 平`;
-        const rate = `${Math.round(entry.win_rate * 100)}%`;
-        return `<tr><td>${index + 1}</td><td>${escapeHtml(name)}</td><td>${record}（${entry.played} 局）</td><td>${rate}</td></tr>`;
-      })
-      .join("");
-  } catch {
-    body.innerHTML = '<tr><td colspan="4" class="board-empty">战绩载入失败</td></tr>';
-  }
-}
-
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
 }
 
 let toastTimer = null;
@@ -761,11 +446,11 @@ async function copyLink() {
 }
 
 async function boot() {
-  buildBoard();
-  bindParallax();
-  bindBoardKeys();
-  syncSoundButton();
-  loadLeaderboard();
+  buildBoard(ui.board, onCellClick);
+  bindParallax(ui.stage, ui.board);
+  bindBoardKeys(ui.board);
+  syncSoundButton(ui.soundBtn);
+  loadLeaderboard(ui.leaderboardBody, api);
 
   // 从导航点「战绩榜」进来时自动展开折叠面板
   if (location.hash === "#leaderboard") {
@@ -779,9 +464,8 @@ async function boot() {
   ui.copyBtn.addEventListener("click", copyLink);
 
   ui.soundBtn.addEventListener("click", () => {
-    sound.on = !sound.on;
-    localStorage.setItem(SOUND_KEY, sound.on ? "on" : "off");
-    syncSoundButton();
+    toggleSound();
+    syncSoundButton(ui.soundBtn);
     if (sound.on) clack(0.8);
   });
 

@@ -28,7 +28,12 @@
 | D-20 | GitHub Pages 的根改成介绍页；没有后端时把「开一局」换成「需自部署」说明 | 纯静态托管跑不了对局 API，留着入口等于给 404；备选是 Pages 仍以链上版为首页，但第一次来的人同样看不懂那是什么 | `.github/workflows/pages.yml`、`static/landing.js`（2026-11-30） |
 | D-21 | 首次访问先给 30 秒引导，昵称只作战绩榜显示名 | 原来打开就是大厅，只能靠猜；昵称不参与身份判断，改名字不换座位、不继承战绩 | `static/play.html`、`static/app.js`（2026-11-30） |
 | D-22 | Web3 独立为功能开关，默认不上线；清单 `static/features.json` 是唯一真相 | 链上版虽已跑通但未审计、未上主网，留着入口等于让用户踩半成品；备选是删掉页面，那样要上线就得回滚代码 | `static/features.json`、`features.js`、`feature-gate.js`、`feature-off.html`（2026-11-30） |
-| D-23 | 前端用真实浏览器做 23 项冒烟，挂在 CI 的 e2e job 而非单元测试 | 白屏、404、死链只有真加载才暴露；备选是 Playwright 完整测试框架 + 下载浏览器，对纯静态页是过度工程，playwright-core 复用 runner 自带 Chrome 够用 | `scripts/web-check.mjs`、`tests/web/`、`ci.yml` e2e（2026-11-30） |
+| D-23 | 前端用真实浏览器做 23 项检查，挂在 CI 的 e2e job 而非单元测试 | 白屏、404、死链只有真加载才暴露；备选是 Playwright 完整测试框架 + 下载浏览器，对纯静态页是过度工程，playwright-core 复用 runner 自带 Chrome 够用 | `scripts/web-check.mjs`、`tests/web/`、`ci.yml` e2e（2026-11-30） |
+
+| D-24 | 前端按"知道多少"拆成 5 个原生 ES module，`app.js` 只做编排 | 800 行单体改一处要通读全文；不引打包器（"没有构建步骤"是卖点，也不需要为 5 个文件加一层工具链）；备选是继续单文件，代价是每次改动都靠肉眼回归 | `crates/server/static/js/`、`app.js`、`play.html`（2026-12-01） |
+| D-25 | 同名玩家的**显示名**加 `#2`/`#3` 后缀，`handle` 原样保留 | 昵称只是显示名，撞名是常事；为了消除显示歧义去加唯一约束拦注册，是把成本转嫁给用户。也不能"先注册先占"——榜单按胜率排，谁排前面谁拿干净名字才和看到的顺序一致 | `crates/server/src/db.rs`、`api.rs`（2026-12-01） |
+| D-26 | 数字对账从"介绍页"扩到"文档口径"，并进 `just check` 与 CI | `facts.json` 只治了介绍页，README/AUDIT/AGENTS 里还各写一份，已经漂移过（44/45、11/15）。历史增量叙述用 `facts:historical` 豁免，不改写历史 | `scripts/check-facts.sh`、`.github/workflows/ci.yml`（2026-12-01） |
+| D-27 | `typos` 排除 `static/vendor/`，只查我们自己写的字 | 压缩 bundle 里那些两三个字母的标识符是上游的短变量名，改它等于改上游；不排除的话 hook 长期红着，最后只会被 `--no-verify` 绕过 | `_typos.toml`（2026-12-01） |
 
 ## 新增决策模板
 

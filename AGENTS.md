@@ -31,9 +31,13 @@
 主 workspace（改动 `crates/` 后必跑，对应 `ci.yml`）：
 
 ```sh
-just check          # fmt + toml + clippy + test + audit + features-check
+just check          # fmt + toml + clippy + test + audit + features-check + facts-check
 just msrv           # 1.94 编译，保证 Cargo.toml 里的 rust-version 不是摆设
 ```
+
+`facts-check` 会把 `facts.json` 和 README / AUDIT / AGENTS / 介绍页里写的数字对一遍。
+改了测试数或冒烟项数，**只改 `facts.json`**，然后让它告诉你哪几处文案过期了 ——
+不要手工去各份文档里找数字，那正是它存在的理由。
 
 改了前端（`crates/server/static/**`）再加一条，需要服务在跑：
 
@@ -50,7 +54,7 @@ just web-check              # 真浏览器走一遍，23 项
 |---|---|---|
 | `crates/core/**` | `just chain-unit && just lean-verify && just lean-compare` | core 被链上和 Lean 共用，改了要三方对齐 |
 | `chain/programs/**` | `just chain-unit`，改了指令再跑 `just chain-test` | 链上程序不进主 workspace CI，不跑发现不了 |
-| `crates/server/**` | 起服务后 `just smoke` | 45 项端到端检查覆盖真实 HTTP 行为 |
+| `crates/server/**` | 起服务后 `just smoke` | 48 项端到端检查覆盖真实 HTTP 行为 |
 | `crates/server/static/**` | 起服务后 `just web-check` | 23 项真实浏览器检查：入口、首访引导、错误态、功能闸门、资源 404 |
 | 动了钱包 / 链上 UI | `just browser-e2e` | 真钱包 UI 只有真环境能验，web-check 不替代它 |
 | `migrations/**` 或 `docs/AUDIT.md` 涉及项 | `just smoke` + 更新 `docs/AUDIT.md` 状态 | 审计发现的状态表要跟着动 |

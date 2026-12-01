@@ -2,3 +2,12 @@
 [default.extend-words]
 NineGrid = "NineGrid"
 anchor = "anchor"
+
+# 第三方库原样落地，不参与拼写检查。
+# 压缩过的 bundle 里那些两三个字母的标识符是上游的短变量名，不是我们的文案；
+# 改它就等于改上游代码，下次升级还会被覆盖。真有问题该由上游的发布流程发现。
+[files]
+extend-exclude = [
+  "crates/server/static/vendor",
+  "crates/server/static/vendor/**",
+]

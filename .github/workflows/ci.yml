@@ -182,6 +182,12 @@ jobs:
       - name: 跑冒烟测试
         run: bash scripts/smoke.sh http://127.0.0.1:8080
 
+      # 介绍页、README、AUDIT 里都写过测试数，已经漂移过好几次。
+      # 这一条拿 facts.json 当唯一真相，把「仓库实际数出来的」和「文档写着的」一起对，
+      # 顺手也验一遍冒烟项数 —— 数字对不上就让 CI 红，而不是靠人记得改。
+      - name: 数字对账（facts.json ↔ 文档）
+        run: bash scripts/check-facts.sh --smoke
+
       # 前端一直靠"改完看一眼"，出过整段空白、Pages 少拷文件、favicon 404 这类
       # 只有真加载才暴露的问题。这里用 runner 自带的 Chrome（playwright-core，
       # 不下载浏览器）把介绍页、对局页、错误态、功能闸门各走一遍。

@@ -11,7 +11,7 @@ db:
     createdb nine_grid
 
 # 主 workspace 的全量检查（对应 ci.yml 里 fmt/clippy/test/audit 四条；e2e、chain、lean 另有目标）
-check: fmt-check toml-check clippy test audit features-check
+check: fmt-check toml-check clippy test audit features-check facts-check
 
 fmt:
     cargo fmt

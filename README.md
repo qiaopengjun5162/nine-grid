@@ -40,7 +40,7 @@
 | 场景 | 命令 | 前置条件 |
 |---|---|---|
 | 提交前全量自检 | `just check && just msrv` | 装好 `cargo-nextest`、`taplo`、`cargo-audit` |
-| 本地版端到端 45 项 | 起服务后 `just smoke` | 服务在 `127.0.0.1:8080` |
+| 本地版端到端 48 项 | 起服务后 `just smoke` | 服务在 `127.0.0.1:8080` |
 | 前端 23 项真浏览器检查 | 起服务后 `just web-check` | 先跑一次 `npm ci --prefix tests/web` |
 | 链上单测（无需验证器） | `just chain-unit` | 装好 Solana / Anchor 工具链 |
 | 链上真机 15 项 | `just chain-test` | 同上，脚本自包含、自动清理 |
@@ -154,14 +154,16 @@ nine-grid/
 │       ├── src/events.rs       # 房间事件总线（SSE 观战用）
 │       ├── src/error.rs        # 规则错误 → HTTP 状态码
 │       ├── src/config.rs
-│       └── static/             # index / watch / chain / chain-archive / showcase + 对应 js（无构建步骤）
+│       └── static/             # 无构建步骤：改完刷新就是新的
+│           ├── app.js          # 对局页入口，只做编排（ES module）
+│           ├── js/             # identity / net / sound / board / leaderboard
 │           └── chain/idl.json  # 链上 IDL，从 chain/target/idl 复制，随合约提交
 ├── migrations/
 │   ├── 0001_init.sql
 │   └── 0002_bot_difficulty.sql
 ├── scripts/
-│   ├── smoke.sh                # 本地版 45 项端到端检查
-│   ├── chain-test.sh           # 链上端到端：验证器+部署+15 项测试+前端交易验证，自包含
+│   ├── smoke.sh                # 本地版 48 项端到端检查
+│   ├── chain-test.sh           # 链上端到端：验证器+部署+15 项链上测试+前端交易验证，自包含
 │   └── browser-e2e.sh/.py      # 浏览器端到端：模拟 Phantom 走真实 UI 三局 + 棋谱馆还原棋谱
 ├── chain/                      # Solana + Anchor 链上程序（已接入 core）
 │   ├── programs/nine-grid/     # 指令：create/join/play/resign/claim_timeout/close，规则委托 core
@@ -295,7 +297,7 @@ docker run --rm -p 8080:8080 \
 | `test` | 35 个单测（含 3⁹ 穷举）在干净环境也能过 | `cargo nextest run --all-features` |
 | `msrv` | `rust-version = "1.94"` 不是一句空话 | `cargo +1.94.0 check --locked` |
 | `audit` | 依赖里没有已知漏洞 | `cargo audit` |
-| `e2e` | **真 Postgres + 真二进制 + 45 项冒烟** | `cargo build` → 启动 → `scripts/smoke.sh` |
+| `e2e` | **真 Postgres + 真二进制 + 48 项冒烟** | `cargo build` → 启动 → `scripts/smoke.sh` |
 | `chain` | 链上单测 + 格式/lint，兼守 SBF 的 rustc 1.89 不被 MSRV 抬高 | `cargo test` + `fmt` + `clippy`（在 `chain/`，工具链 1.89） |
 | `lean` | 证明没过期：零 `sorry`，且与 Rust 判胜逐格一致 | `lake build`（扫 `sorry`/`sorryAx`）+ `compare.sh`（19683 棋盘 diff） |
 
@@ -304,7 +306,7 @@ docker run --rm -p 8080:8080 \
 四个设计决定值得单独说：
 
 1. **`e2e` 才是真正能挡住事故的那一步。** 单测证明规则对，但证明不了「服务能启动、migrations 能跑、落库是真的」——
-   所以 CI 里起一个 `postgres:17` service，跑完整个 45 项冒烟。这一步的存在感比前面五个加起来还高。
+   所以 CI 里起一个 `postgres:17` service，跑完整个 48 项冒烟。这一步的存在感比前面五个加起来还高。
 2. **`msrv` 是被 `uuid` 打脸之后才补的。** 原本写的 1.88，但 `uuid 1.29` 已经要求 1.89。
    不跑这个 job，README 上那句「Rust 1.88+」就是假话 —— 后来改成 1.89 并由 CI 看着。
    再后来 `sqlx 0.9` 把门槛抬到 1.94，这个 job 又跟着升了一次。历史可以变，但「承诺必须被验证」这条没变。
@@ -344,7 +346,7 @@ DATABASE_URL=postgres://... ./nine-grid      # 自动读同目录的 static/
 ```bash
 just check                       # = fmt + taplo + clippy + test + audit（和 CI 同款）
 cargo test                       # 35 个单元测试（core 22 + bot 13）
-bash scripts/smoke.sh            # 本地版 45 项端到端检查（服务需先跑起来）
+bash scripts/smoke.sh            # 本地版 48 项端到端检查（服务需先跑起来）
 just chain-unit                  # 链上 Rust 单测（含 19683 棋盘一致性）
 just chain-test                  # 链上端到端：验证器+部署+15 项真实交易
 just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI（三局 + 棋谱馆还原棋谱）
@@ -399,9 +401,30 @@ just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI�
 页面底部还加了一小段「九宫源流」，以及一块洛书九宫图 —— 这部分是纯静态内容，
 但仍然遵守同一条纪律：**文化归文化，规则归规则**，不参与任何判胜。
 
+### 代码怎么摆：按"知道多少"拆，不按"文件多大"拆
+
+`app.js` 一度是 800 多行的单体，改一处得先通读全文。现在拆成 5 个模块（原生 ES module，
+没有打包器、没有构建步骤，浏览器直接跑）：
+
+| 文件 | 它知道什么 | 不知道什么 |
+|---|---|---|
+| `js/identity.js` | 我在这台设备上是谁：`player_id`、昵称、座位凭证 | 棋盘长什么样 |
+| `js/net.js` | 怎么跟服务端说话：唯一一处 `fetch`，把网络错误翻成人话 | 业务语义 |
+| `js/sound.js` | 声音怎么响：WebAudio 合成，懒创建 `AudioContext` | 对局状态 |
+| `js/board.js` | 九格骨架、视差、方向键，以及"这格能不能下" | 怎么落子、怎么判胜 |
+| `js/leaderboard.js` | 榜单怎么显示 | 怎么排名（服务端决定） |
+| `app.js` | 谁在什么时候调用上面这些 | 具体实现 |
+
+两个约束值得记住：
+
+- **`app.js` 里没有判胜逻辑，`board.js` 里的 `WIN_LINES` 只用来加高亮。**
+  真正决定胜负的永远是服务端返回的 `view.state` —— 这条不变，前端怎么拆都不会拆出第二个真相。
+- **模块路径用相对路径**（`./js/net.js`），所以 Pages 的 `/nine-grid/` 子路径不用改代码；
+  `type="module"` 自带 defer 语义，和原来的 `defer` 一样在解析完 DOM 之后执行。
+
 ### 前端怎么验：23 项真浏览器检查
 
-后端有三层防护（Rust 单测 / 45 项冒烟 / 链上 E2E），前端以前只有"改完看一眼"。
+后端有三层防护（Rust 单测 / 48 项冒烟 / 链上 E2E），前端以前只有"改完看一眼"。
 这里真出过事：加滚动淡入导致无 JS 时整段空白、Pages 少拷一个文件 job 绿了线上 404、
 三个页面漏了 favicon 一直在打 404。这些都属于**页面能打开但坏在细节里**。
 
@@ -422,7 +445,7 @@ just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI�
 `tests/web/artifacts/`，CI 里作为 artifact 上传。
 
 `just check` 不含它（要服务在跑、要浏览器），但它挂在 `ci.yml` 的 `e2e` job 里，
-和 45 项冒烟同一个服务实例上跑。
+和 48 项冒烟同一个服务实例上跑。
 
 ### 第一次打开：先说清楚，再让你下
 

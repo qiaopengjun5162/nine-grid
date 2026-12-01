@@ -44,7 +44,7 @@
 | A-06 | P1 | `static/chain.js` | 硬判断 `window.solana?.isPhantom` | 手机浏览器、Backpack、Solflare 全部进不来 | **已修**：识别 Phantom / Solflare / Backpack / OKX，无扩展时给手机端入口，见第八节 |
 | A-07 | P1 | `static/chain.html` importmap | Anchor / web3.js 从 `esm.sh` 加载 | CDN 不可达或被墙时整页白屏（此前已因 `Buffer` 缺 polyfill 踩过一次） | **已修**：依赖进 `static/vendor/`，断 CDN 实测可建局，见第八节 |
 | A-08 | P1 | `chain/tests/nine-grid.ts` | 原「关局」用例写成 `try { fetch; assert.fail() } catch {}`，`assert.fail` 被自己的 catch 吞掉 | 账户没被关也能通过 —— 典型假绿，等于这条断言从没生效过 | **已修** |
-| A-09 | P2 | `server/src/db.rs` `leaderboard` | 按 `wins` 排序、无最小场次；`handle` 由玩家自填 | 赢一局可压过 20 场的人；昵称可重名抢注 | **部分修复**：满 5 局才上榜、按胜率排序；昵称重名仍未解决 |
+| A-09 | P2 | `server/src/db.rs` `leaderboard` | 按 `wins` 排序、无最小场次；`handle` 由玩家自填 | 赢一局可压过 20 场的人；昵称可重名抢注 | **部分修复**：满 5 局才上榜、按胜率排序；同名玩家显示名加 `#2` 后缀消歧（`handle` 不变）。「抢先占用别人的昵称」仍需账号体系，见下文 |
 | A-10 | P2 | 链上 | `close_game` 后该局从列表消失（交易仍在链上） | 与「任何人都能查棋谱」有张力；文档已写明只承诺「未被关掉的局」 | 已注明 |
 | A-11 | P2 | `verification/lean` | Lean 是对规则的**重述**，不是从 Rust 提取 | 两边可能同时走偏；靠 3⁹ 穷举比对兜底，而非证明 | 已注明 |
 
@@ -61,8 +61,15 @@ A-01 的修复是「对局中不许关」，直接后果是：**对手跑掉，�
 现在改成 **满 5 局才上榜、按胜率排序**（同胜率比场次），并把 `min_games` 一起返回，
 前端能区分「一局都没下过」和「还没人满 5 局」。冒烟里加了两条：只下 1 局不进榜、满 5 局进榜且 `played=5`。
 
-`handle` 重名仍然没解决：昵称是玩家自填的自由文本，抢注同名在库里是允许的。
-真要修需要「昵称唯一 + 改名冷却」，属于产品决策，不是这一轮的范围。
+`handle` 重名的**根因没消除**：昵称是玩家自填的自由文本，库里允许同名。
+这一轮做的是「让榜单分得清，而不是拦住注册」：同名玩家按榜单顺序拿到
+`小明`、`小明#2`、`小明#3` 的**显示名**，`handle` 本身原样保留 ——
+如果连 `handle` 也改掉，改名就丢了历史归属，而且服务端等于替用户改了他的输入。
+
+仍然存在的风险：**抢注**。先注册的人可以占用「张百忍」这个名字，别人再用同名，
+榜单上会变成「张百忍」和「张百忍#2」，看起来像同一个人。真要根治需要
+「昵称唯一 + 改名冷却」，那是账号体系的产品决策，不是这一轮的范围。
+冒烟里有三条对应用例：显示名不重复、保留原昵称前缀、`handle` 不被后缀污染。
 
 ## 三、已修复：A-01（对局中可关局）
 
@@ -116,7 +123,7 @@ pub game: Account<'info, Game>,
 - 落子与邀请机器人必须带 `seat_token`，否则 `missing_seat_token`；带了但对不上 `bad_seat_token`。
 - 校验顺序：先判「是不是这个座位的人」再判凭证 —— 路人仍然得到 `not_a_player`，不会因为没凭证就变成另一类错误。
 - 前端把凭证按房间号存 `localStorage`；换设备打开同一局，能看、不能下（提示「这局不是从这台设备开的」）。
-- 冒烟从 42 项增到 44 项（榜单门槛用例再加 1 项，现 45 项），专门有两条拒绝用例：不带凭证、凭证不对。
+- 冒烟从 42 项增到 44 项（榜单门槛用例再加 1 项，当前总数见 `static/facts.json`），专门有两条拒绝用例：不带凭证、凭证不对。
 
 **残余风险（没解决，别当成解决了）**：
 
@@ -274,7 +281,7 @@ GitHub Pages 的组装脚本同步复制 `vendor/`（`pages.yml` 里加了一行
 
 ```bash
 cargo test -p nine-grid-core -p nine-grid-bot   # 35 项
-bash scripts/smoke.sh                           # 45 项（需先起服务与 Postgres）
+bash scripts/smoke.sh                           # 48 项（需先起服务与 Postgres）
 bash scripts/chain-test.sh                      # 15 项真实交易 + 前端交易构造
 just browser-e2e                                # 浏览器全链路（模拟 Phantom）
 just lean-verify && just lean-compare           # 21 条定理 + 19683 棋盘逐行比对

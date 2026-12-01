@@ -43,7 +43,7 @@ just msrv           # 1.94 编译，保证 Cargo.toml 里的 rust-version 不是
 
 ```sh
 npm ci --prefix tests/web   # 只需第一次，或 lockfile 变动后
-just web-check              # 真浏览器走一遍，23 项
+just web-check              # 真浏览器走一遍，26 项
 ```
 
 `web-check` 失败会把截图落到 `tests/web/artifacts/`，先看图再猜原因。
@@ -54,8 +54,8 @@ just web-check              # 真浏览器走一遍，23 项
 |---|---|---|
 | `crates/core/**` | `just chain-unit && just lean-verify && just lean-compare` | core 被链上和 Lean 共用，改了要三方对齐 |
 | `chain/programs/**` | `just chain-unit`，改了指令再跑 `just chain-test` | 链上程序不进主 workspace CI，不跑发现不了 |
-| `crates/server/**` | 起服务后 `just smoke` | 48 项端到端检查覆盖真实 HTTP 行为 |
-| `crates/server/static/**` | 起服务后 `just web-check` | 23 项真实浏览器检查：入口、首访引导、错误态、功能闸门、资源 404 |
+| `crates/server/**` | 起服务后 `just smoke` | 53 项端到端检查覆盖真实 HTTP 行为 |
+| `crates/server/static/**` | 起服务后 `just web-check` | 26 项真实浏览器检查：入口、首访引导、错误态、功能闸门、资源 404 |
 | 动了钱包 / 链上 UI | `just browser-e2e` | 真钱包 UI 只有真环境能验，web-check 不替代它 |
 | `migrations/**` 或 `docs/AUDIT.md` 涉及项 | `just smoke` + 更新 `docs/AUDIT.md` 状态 | 审计发现的状态表要跟着动 |
 

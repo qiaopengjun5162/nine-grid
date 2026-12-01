@@ -35,6 +35,9 @@
 | D-26 | 数字对账从"介绍页"扩到"文档口径"，并进 `just check` 与 CI | `facts.json` 只治了介绍页，README/AUDIT/AGENTS 里还各写一份，已经漂移过（44/45、11/15）。历史增量叙述用 `facts:historical` 豁免，不改写历史 | `scripts/check-facts.sh`、`.github/workflows/ci.yml`（2026-12-01） |
 | D-27 | `typos` 排除 `static/vendor/`，只查我们自己写的字 | 压缩 bundle 里那些两三个字母的标识符是上游的短变量名，改它等于改上游；不排除的话 hook 长期红着，最后只会被 `--no-verify` 绕过 | `_typos.toml`（2026-12-01） |
 
+| D-28 | 战绩详情做成独立页 `/player.html?id=`，档案口径与榜单严格一致 | 「榜上点不进去」等于一张壁纸；档案只回答"这人最近怎么样"，排名仍归榜单。两条 SQL 容易各算各的，所以冒烟里有一条直接比对两边的 `played` | `crates/server/static/player.html`、`player.js`、`db.rs`、`scripts/smoke.sh`（2026-12-01） |
+| D-29 | 浏览器检查的项数也进 `facts.json`，由 `web-check` 自己核对 | 加一条检查就得改 README/AGENTS 里三处「N 项」，人一定会漏；让脚本在跑完时自报项数，漏了就红 | `scripts/web-check.mjs`、`static/facts.json`（2026-12-01） |
+
 ## 新增决策模板
 
 ```markdown

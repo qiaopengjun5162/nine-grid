@@ -75,6 +75,8 @@ patterns = [
     (re.compile(r'(\d+)\s*项端到端'), "smoke"),
     (re.compile(r'端到端\s*(\d+)\s*项'), "smoke"),
     (re.compile(r'(\d+)\s*项测试'), "rust_tests"),
+    (re.compile(r'(\d+)\s*项真浏览器检查'), "web_checks"),
+    (re.compile(r'(\d+)\s*项真实浏览器检查'), "web_checks"),
     (re.compile(r'(\d+)\s*条定理'), "lean_theorems"),
 ]
 targets = [root / "README.md", root / "AGENTS.md"]

@@ -1,6 +1,7 @@
 {
-  "rust_tests": 66,
-  "smoke": 48,
+  "rust_tests": 71,
+  "smoke": 53,
+  "web_checks": 26,
   "chain_tests": 15,
   "lean_theorems": 21,
   "boards": 19683,

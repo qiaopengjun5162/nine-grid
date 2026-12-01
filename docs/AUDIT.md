@@ -281,7 +281,7 @@ GitHub Pages 的组装脚本同步复制 `vendor/`（`pages.yml` 里加了一行
 
 ```bash
 cargo test -p nine-grid-core -p nine-grid-bot   # 35 项
-bash scripts/smoke.sh                           # 48 项（需先起服务与 Postgres）
+bash scripts/smoke.sh                           # 53 项（需先起服务与 Postgres）
 bash scripts/chain-test.sh                      # 15 项真实交易 + 前端交易构造
 just browser-e2e                                # 浏览器全链路（模拟 Phantom）
 just lean-verify && just lean-compare           # 21 条定理 + 19683 棋盘逐行比对

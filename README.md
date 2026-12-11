@@ -490,9 +490,11 @@ just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI�
 断网且从没缓存过时，返回一段内联说明页（「每一手都要服务器确认，离线时下不了」），
 而不是浏览器的恐龙页。那段 HTML 内联在 `sw.js` 里，因为它不能依赖任何外部资源。
 
-图标与分享图由 `just images`（`scripts/make-images.mjs`）生成，产物进仓库：
-图形只有**一个**源 `icons/icon.svg`（页面的 `<link rel="icon">` 直接指向它，7 个页面不再各内联一份），
-192 / 512 / maskable 三张 PNG 和 `og.png` 都从它渲染。`og.png` 上的数字取自 `facts.json`，
+图标与分享图由 `just images`（`scripts/make-images.mjs`）生成，产物进仓库。
+**图形只有一个源：脚本里那个 `grid()` 字符串** —— 它同时写出 `icons/icon.svg` 与三张 PNG
+（192 / 512 / maskable）、以及 `og.png`。所以「改图形」是改脚本再跑一次，不是去改 SVG：
+手改 `icon.svg` 会在下次 `just images` 时被覆盖，而且中间那段时间 PNG 和矢量图是不一致的。
+页面这边只指向 `icons/icon.svg` 一个文件，7 个页面不再各内联一份 data URI。`og.png` 上的数字取自 `facts.json`，
 所以测试数变了要重跑一次，否则分享卡片会一直写着旧数字。
 
 `og:image` 用相对路径 `./og.png`。某个平台要求绝对 URL 时改这一处即可 ——

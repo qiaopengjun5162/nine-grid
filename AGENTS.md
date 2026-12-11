@@ -66,8 +66,9 @@ just web-check              # 真浏览器走一遍，31 项
 just images                 # 重渲染 icons/*.png 与 og.png，产物进仓库
 ```
 
-图形只有 `static/icons/icon.svg` 一个源，别直接改 PNG —— 改了也不会有第二个人知道，
-下次 `just images` 就被覆盖回去。`og.png` 上的数字取自 `facts.json`，测试数变了必须重跑，
+图形的源是 `scripts/make-images.mjs` 里的 `grid()`：`icon.svg`、三张 PNG、`og.png` 全是它的产物。
+所以改图形＝改脚本 + 跑 `just images`，别去改生成的 SVG 或 PNG —— 改了会被覆盖，
+而覆盖之前的那段时间，几个文件之间是不一致的。`og.png` 上的数字取自 `facts.json`，测试数变了必须重跑，
 否则分享卡片会一直写着旧数字，而没人会主动点开链接检查。
 
 按改动范围追加：

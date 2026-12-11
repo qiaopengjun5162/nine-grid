@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "九宫棋",
+  "short_name": "九宫棋",
+  "description": "三个子连线就赢。规则只有一份：网页、机器人、链上跑的是同一份 Rust 代码。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#efe4d0",
+  "theme_color": "#efe4d0",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -81,6 +81,11 @@ gates-selftest:
 web-check:
     node scripts/web-check.mjs
 
+# 重画 PWA 图标与分享图（换图形或配色时才需要跑；产物进仓库，不是构建步骤）
+# og 图上的数字取自 facts.json，所以数字变了也要重跑，否则分享卡片会写着旧数字。
+images:
+    node scripts/make-images.mjs
+
 # 链上端到端：本地验证器 + 部署 + TS 测试（自包含，自动清理）
 # 15 项常规测试必跑；5 分钟超时长测默认跳过，用 `just chain-test-live` 打开。
 chain-test:

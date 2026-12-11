@@ -38,6 +38,11 @@
 | D-28 | 战绩详情做成独立页 `/player.html?id=`，档案口径与榜单严格一致 | 「榜上点不进去」等于一张壁纸；档案只回答"这人最近怎么样"，排名仍归榜单。两条 SQL 容易各算各的，所以冒烟里有一条直接比对两边的 `played` | `crates/server/static/player.html`、`player.js`、`db.rs`、`scripts/smoke.sh`（2026-12-01） |
 | D-29 | 浏览器检查的项数也进 `facts.json`，由 `web-check` 自己核对 | 加一条检查就得改 README/AGENTS 里三处「N 项」，人一定会漏；让脚本在跑完时自报项数，漏了就红 | `scripts/web-check.mjs`、`static/facts.json`（2026-12-01） |
 
+| D-30 | 门禁必须自带 `--selftest`：造越界样本证明它真的会红 | 一个永远退 0 的门禁和一个正确的门禁在流水线上长得一模一样。本项目吃过「测试假绿」（等 `#off-name` 等于清单名，兜底名恰好同名），那是同一种病的轻症版。自证是被吸收自 assay 的做法：绿色只有在「它本来能红」的前提下才算证据 | `scripts/check-doc-facts.sh`、`check-links.sh`、`check-arch.sh`、`check-invariants.sh`（2026-12-11） |
+| D-31 | 不变量登记表 `invariants.toml`：声明、登记、门禁三者必须对上 | 不变量写在 AGENTS.md 里只是声明。三条铁律此前没有任何机检在守：「core 不反向依赖」「前端不判胜」「行锁只有一处」全靠人记。登记表强制每条要么挂门禁、要么写清为什么自动化不了（`max_manual` 有上限） | `invariants.toml`、`scripts/check-invariants.sh`、`AGENTS.md`（2026-12-11） |
+| D-32 | 结构门禁单独成一个秒级 CI job，不塞进 e2e | 数字漂移、死链、依赖方向反了，应该在 1 分钟内红，而不是等 Postgres 起好、冒烟跑完。反馈延迟本身就是一种门禁失效方式 | `.github/workflows/ci.yml`（2026-12-11） |
+| D-33 | 提交信息用 Conventional Commits，由 commit-msg hook 守形状 | 提交历史是最便宜、最常被读的文档。规范只靠自觉时，第一个「update」进来后面就有了先例。只查首行形状（type/scope/72 字），不查写得好不好 —— 那是 review 的事 | `scripts/check-commit-msg.sh`、`.pre-commit-config.yaml`（2026-12-11） |
+
 ## 新增决策模板
 
 ```markdown

@@ -51,3 +51,25 @@ repos:
         entry: bash -c 'if git grep -nE "^(<<<<<<<|=======|>>>>>>>)" -- . ":!*.lock" >/dev/null; then git grep -nE "^(<<<<<<<|=======|>>>>>>>)" -- . ":!*.lock"; exit 1; fi'
         language: system
         pass_filenames: false
+
+      # 提交信息是要被反复读的文档，形状由机器守，写得好不好归 review。
+      - id: conventional-commit
+        name: commit message 用 Conventional Commits
+        entry: bash scripts/check-commit-msg.sh
+        language: system
+        pass_filenames: true
+        stages: [commit-msg]
+
+      # 三道结构门禁各自先自证再执行：绿色只有在能红的前提下才算证据。
+      - id: gates-selftest
+        name: 门禁自证（造越界样本）
+        entry: bash -c 'bash scripts/check-doc-facts.sh --selftest && bash scripts/check-links.sh --selftest && bash scripts/check-arch.sh --selftest && bash scripts/check-invariants.sh --selftest'
+        language: system
+        pass_filenames: false
+
+      - id: structure-gates
+        name: 结构门禁（文档口径 / 依赖方向 / 文档链接 / 不变量）
+        entry: bash -c 'bash scripts/check-doc-facts.sh && bash scripts/check-arch.sh && bash scripts/check-links.sh && bash scripts/check-invariants.sh'
+        language: system
+        # 任何一次改动都可能让这些对账过期，所以不按文件类型过滤
+        pass_filenames: false

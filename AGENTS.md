@@ -31,13 +31,25 @@
 主 workspace（改动 `crates/` 后必跑，对应 `ci.yml`）：
 
 ```sh
-just check          # fmt + toml + clippy + test + audit + features-check + facts-check
+just check          # 见下表的完整清单（含三条仓库结构门禁）
 just msrv           # 1.94 编译，保证 Cargo.toml 里的 rust-version 不是摆设
 ```
 
-`facts-check` 会把 `facts.json` 和 README / AUDIT / AGENTS / 介绍页里写的数字对一遍。
+`just check` 的组成，以及每条门禁各自守什么：
+
+| 门禁 | 守什么 | 它怎么自证 |
+|---|---|---|
+| `facts-check` | `facts.json` ↔ README / AUDIT / AGENTS / 介绍页里的数字 | `check-doc-facts.sh --selftest` 造一份错数字，断言会红 |
+| `features-check` | 功能开关只有 `features.json` 一份真相，入口不许漏 `hidden` | 逐条列出缺 `hidden` 的元素 |
+| `arch-check` | `core` 不许反向依赖 `server`/`bot`；新 crate 必须登记方向 | 造一条反向依赖，断言会红 |
+| `links-check` | 文档里的相对路径与 `#锚点` 必须可达 | 造死链和错锚点各一条，断言会红 |
+| `invariants-check` | AGENTS.md 的声明 ↔ `invariants.toml` 的登记 ↔ 真的挂着门禁 | 8 类破坏样本，逐一断言会红 |
+
 改了测试数或冒烟项数，**只改 `facts.json`**，然后让它告诉你哪几处文案过期了 ——
 不要手工去各份文档里找数字，那正是它存在的理由。
+
+`just gates-selftest` 一次跑完四条自证。**自证红了先修门禁本身**：
+一个永远退 0 的门禁和一个正确的门禁在流水线上都是绿的，唯一的区别就在这里。
 
 改了前端（`crates/server/static/**`）再加一条，需要服务在跑：
 
@@ -58,6 +70,7 @@ just web-check              # 真浏览器走一遍，26 项
 | `crates/server/static/**` | 起服务后 `just web-check` | 26 项真实浏览器检查：入口、首访引导、错误态、功能闸门、资源 404 |
 | 动了钱包 / 链上 UI | `just browser-e2e` | 真钱包 UI 只有真环境能验，web-check 不替代它 |
 | `migrations/**` 或 `docs/AUDIT.md` 涉及项 | `just smoke` + 更新 `docs/AUDIT.md` 状态 | 审计发现的状态表要跟着动 |
+| `AGENTS.md` 的不变量章节 / `invariants.toml` | `just invariants-check` | 声明改了没登记、登记的门禁被摘掉，都会红 |
 
 ### 快测试与慢测试的约定
 
@@ -73,6 +86,8 @@ just web-check              # 真浏览器走一遍，26 项
 ## 四、不许绕过门禁
 
 - 不许 `--no-verify` 跳过 hook；hook 红了就修根因。
+- 不许把门禁的 `--selftest` 摘掉来让 CI 变绿。自证是「这条门禁可信」的唯一证据，
+  摘掉它等于把绿色降级成「没跑出问题」而不是「检查过了」。
 - 不许 `#[allow(clippy::...)]` 压 warning 凑 `-D warnings` 通过。
 - 不许为了让测试过而改测试期望值 —— 除非能说清"期望值本来就写错了"并给出证据。
 - 新增依赖先在 `deny.toml` 里确认许可证与来源，不要引入一把拉进整棵生态树的包
@@ -88,3 +103,27 @@ just web-check              # 真浏览器走一遍，26 项
 
 本地版没有链上那样的钱包身份（A-02 部分修复，靠座位令牌缓解），链上版 5 分钟超时是硬编码、
 没有和棋协议。这些是已知边界，写文档或演示时**如实说**，不要包装成"已解决"。
+
+## 项目不变量
+
+> 每条都登记在 [`invariants.toml`](invariants.toml)，`just invariants` 逐条核对
+> 「凭证文件还在、符号还在、门禁在 `just check` 的依赖里、该唯一的字面量只有一份」。
+> 没有自动门禁的条目必须写清为什么自动化不了、由谁人工守，且总数不超过 `max_manual`（当前 1 条）。
+> **新增不变量不登记，门禁直接红** —— 声明不等于约束，这条链路是唯一让俩对齐的地方。
+>
+> 上面三条铁律就是这里的 1–3 条。它俩不是两套规则：铁律是给人读的说法，
+> 这里是给机器查的说法；改一处必须同时改另一处，否则 `just invariants` 会红。
+
+1. **规则只有一份**：判胜与轮次只在 `core::Game` 里，`server` 与链上程序都调它。
+   由 `test` 与 `check-arch` 守（core 不允许反向依赖上层）。
+2. **服务端权威，前端只发意图**：前端只发 `{position}`，胜负只读 `view.state`。
+   `board.js` 里那份 `WIN_LINES` 是**装饰**，只给终局三格加高亮，不许进 `isOver`。
+   由 `web-check` 与不许碰判胜表的 probe 守。
+3. **并发用锁，不靠运气**：行锁只有 `lock_game` 里那一处 `for update`。
+   第二处出现就说明有人绕开加锁路径直接查 `games` 表，由 `unique` 守。
+4. **数字只有一份**：测试数、冒烟项数、定理数只在 `static/facts.json`，文档引用由
+   `facts-check` 对账（它自己带 `--selftest`，能证明数字写错时真的会红）。
+5. **功能开关只有一份**：是否上线只看 `static/features.json`，页面不许另写一份默认值。
+   由 `features-check` 守。
+6. **前端零构建步骤**：`static/` 下不许出现 `.ts`/`.jsx`/`vite.config`/`package.json`。
+   这是「`git clone` 之后直接能开」的前提，也是最容易在一次「顺手加个打包器」里丢掉的东西。

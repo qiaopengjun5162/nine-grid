@@ -136,6 +136,27 @@
    每笔落子在事务里 `SELECT ... FOR UPDATE` 锁住这一局，等价于链上的账户锁；
    另外对外暴露 `version`，客户端带旧版本号落子会被 `409 stale_version` 拒绝。
 
+### 铁律不只是写在文档里：6 条不变量都有机器在守
+
+上面三条铁律，加上「数字只有一份」「功能开关只有一份」「前端零构建步骤」，
+共 6 条**项目不变量**，全部登记在 [`invariants.toml`](invariants.toml) 里。
+每条要么挂一个真在 `just check` 依赖里的门禁，要么用内建 `probe` 查代码形状，
+要么写清为什么自动化不了（这种人工项有上限，不能当默认状态）。
+
+| 不变量 | 守它的是什么 |
+|---|---|
+| 规则只有一份 | `test` + `arch-check`（core 不许反向依赖上层） |
+| 服务端权威，前端只发意图 | probe：`app.js` 不许碰 `WIN_LINES`；`isOver` 只读 `view.state` |
+| 并发用锁，不靠运气 | `unique`：全仓 `for update` 只允许出现在 `lock_game` 一处 |
+| 数字只有一份 | `facts-check`（把 `facts.json` 和全部文档口径逐一比） |
+| 功能开关只有一份 | `features-check` |
+| 前端零构建步骤 | probe：`static/` 下不许出现 `.ts`/`.jsx`/`vite.config`/`package.json` |
+
+**关键是这些门禁会自己证明自己会红。** 每条都带 `--selftest`：造一份数字写错的样本、
+一条死链、一条反向依赖、一组破坏不变量，然后断言门禁真的拦住了。
+一个永远退 0 的门禁和一个正确的门禁，在流水线上都是绿的 —— 唯一的区别就在这里。
+`just gates-selftest` 一次跑完全部自证，CI 的 `gates` job 也先跑它再跑门禁。
+
 ---
 
 ## 二、目录

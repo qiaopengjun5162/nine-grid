@@ -1,0 +1,100 @@
+# 不变量登记表
+#
+# AGENTS.md「项目不变量」里每一条，都必须在这里挂上机检。
+#
+# 为什么需要这张表：不变量写在文档里只是**声明**，不是**约束**。本项目已经有一处
+# 现成的例子——README 曾说「`board.js` 里的 `WIN_LINES` 只用来加高亮」，而这句话
+# 现在是靠注释里的自觉维持的：没有任何检查会拦住有人在 `isOver` 里顺手加上判胜。
+# 光靠人记「哪条有门禁、哪条只是口号」，过两个月就没人说得清。
+#
+# 三类检查（全部由 `scripts/check-invariants.sh` 执行，进 `just check`）：
+#
+#   1. `id` 集合与 AGENTS.md 完全一致，`title` 必须与原文的粗体标题逐字相同。
+#      —— 新增不变量忘了登记、删了条目忘了清表，都会红。
+#   2. `auto` 的每条：`gates` 里的目标必须真的挂在 `just check` 的依赖里；
+#      `witness` 文件必须存在，`path::符号` 形式的符号必须真的在文件里；
+#      `unique` 里的字面量在 `crates/` 与 `scripts/` 下只能出现一次。
+#      —— 门禁被摘出 check、测试被删、实现被复制成第二份，都会红。
+#   3. `manual` 的每条必须写清为什么自动化不了、由谁在哪一步人工核对，
+#      且总数不得超过 `max_manual`。
+#      —— 「没有门禁」可以是事实，但不能是默认状态；想新增一条，得在 diff 里
+#      把这个数字改大，reviewer 会当场问「为什么不配门禁」。
+#
+# `probe` 是内建检查器，用来表达「不是查符号在不在、而是查某段代码的形状」那种规则。
+# 目前两个：`frontend-not-judging`、`no-build-step`。加新的必须同时改脚本与自证。
+#
+# 未自动覆盖的上限：只能降，不能随手升。
+max_manual = 1
+
+[[invariant]]
+id = 1
+title = "规则只有一份"
+kind = "auto"
+gates = ["test", "arch-check"]
+witness = [
+  "crates/core/src/lib.rs::fn apply(",
+  "crates/core/src/lib.rs::fn winner(",
+]
+# 判胜表 `WIN_LINES` 在 core 有一份、在 board.js 有一份，这是**有意**的：
+# 前端那份只做高亮装饰，真正的胜负只看服务端返回的 `view.state`（见不变量 2）。
+# 所以这条不登记 `unique`，而是由 check-arch 守「core 不被上层反向依赖」+
+# probe 守「前端不拿棋盘判胜」两条一起成立。
+
+[[invariant]]
+id = 2
+title = "服务端权威，前端只发意图"
+kind = "auto"
+# probe 自己就是这条不变量的机检，由 check-invariants 执行（挂在 just check 上）。
+# 不再挂 web-check：那需要真浏览器，进不了本地 check，挂上去只会让这条常年"待验"。
+probe = "frontend-not-judging"
+witness = [
+  "crates/server/static/js/board.js::export const isOver",
+  "crates/server/static/js/net.js",
+]
+# 可执行的判据写在 probe 里，理由：这句话的正确形状是「某个函数只读某个字段」，
+# 靠符号存在性查不出来 —— 有人把 `isOver` 改成读棋盘，符号还在，门禁不会红。
+
+[[invariant]]
+id = 3
+title = "并发用锁，不靠运气"
+kind = "auto"
+gates = ["test"]
+witness = ["crates/server/src/db.rs::fn lock_game("]
+# 行锁只允许有一个实现：`lock_game` 里那条 `for update`。
+# 第 2 处出现就说明有人绕开了加锁路径直接查 games 表 —— 并发正确性会静默失守，
+# 而它在单线程测试里永远是绿的。
+# 注释里的大写 `FOR UPDATE` 不计入：判据是小写字面量，正好把解释和实现分开。
+unique = ["for update"]
+
+[[invariant]]
+id = 4
+title = "数字只有一份"
+kind = "auto"
+gates = ["facts-check"]
+witness = [
+  "crates/server/static/facts.json",
+  "scripts/check-doc-facts.sh",
+  "scripts/check-doc-facts.sh::自证 B",
+]
+
+[[invariant]]
+id = 5
+title = "功能开关只有一份"
+kind = "auto"
+gates = ["features-check"]
+witness = [
+  "crates/server/static/features.json",
+  "crates/server/static/feature-gate.js",
+]
+
+[[invariant]]
+id = 6
+title = "前端零构建步骤"
+kind = "auto"
+probe = "no-build-step"
+witness = ["crates/server/static/play.html"]
+# 这是项目的卖点之一，也是最容易被一次「顺手加个打包器」抹掉的东西：
+# 加了构建步骤，`git clone` 之后不能直接开、Pages 构建要装 node_modules、
+# 改一行前端要等编译 —— 而所有这些都不体现在测试数量上。
+# 判据刻意只管 `static/`：`tests/web/` 下的 package.json 是装 playwright-core 用的，
+# 不是构建链，不该被这条误伤。

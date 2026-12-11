@@ -43,6 +43,12 @@
 | D-32 | 结构门禁单独成一个秒级 CI job，不塞进 e2e | 数字漂移、死链、依赖方向反了，应该在 1 分钟内红，而不是等 Postgres 起好、冒烟跑完。反馈延迟本身就是一种门禁失效方式 | `.github/workflows/ci.yml`（2026-12-11） |
 | D-33 | 提交信息用 Conventional Commits，由 commit-msg hook 守形状 | 提交历史是最便宜、最常被读的文档。规范只靠自觉时，第一个「update」进来后面就有了先例。只查首行形状（type/scope/72 字），不查写得好不好 —— 那是 review 的事 | `scripts/check-commit-msg.sh`、`.pre-commit-config.yaml`（2026-12-11） |
 
+| D-34 | PWA 缓存一律 network-first，不做 precache 清单 | 缓存与「改完刷新就是新的」天生冲突，后者是项目的工程卖点。network-first 让在线时永远拿最新，只有失败或 3 秒超时才退化。不做 precache 还省掉一份「哪些文件」的名单 —— 名单本身会成为第二份真相，加模块忘写就离线缺一块 | `crates/server/static/sw.js`（2026-12-11） |
+| D-35 | `/api/**` 完全不进 service worker | 从缓存里拿一份旧棋盘比直接报错更糟：用户会以为落子没生效，然后在错误的局面上继续下。可用性不能拿正确性去换 | `crates/server/static/sw.js`（2026-12-11） |
+| D-36 | 图标只有 `icons/icon.svg` 一个源，PNG 与 og 图由 `just images` 渲染 | 之前 6 个页面各内联一份 data URI 的 favicon，改图形要改 6 遍，必然漏。PNG 与矢量图分开维护也会漂。og 图上的数字取自 `facts.json`，避免它成为第 20 处会过期的手写数字 | `scripts/make-images.mjs`、`static/icons/`、`Justfile`（2026-12-11） |
+| D-37 | PWA 检查测到「SW 接管 + 断网不白屏」，不只测文件返回 200 | 文件都在、manifest 字段也齐，SW 却可能注册失败或没 claim —— 页面上完全看不出区别，只有真断网才暴露。同样，图标声明 192×192 而实际 128×128 会被浏览器静默拒绝安装 | `scripts/web-check.mjs`（2026-12-11） |
+| D-38 | 页面、模块、接口调用统一用相对路径；`net.js` 用模块 URL 推导 API 根 | 挂在 `/game/` 之类前缀下部署时，`/api/games` 会打到域名根的另一个服务上，全部 404。推导 API 根而不是让每个调用点写相对路径，是因为调用点散落各处、而模块位置只有一个 | `crates/server/static/js/net.js`、各页 HTML（2026-12-11） |
+
 ## 新增决策模板
 
 ```markdown

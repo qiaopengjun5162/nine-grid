@@ -41,7 +41,7 @@
 |---|---|---|
 | 提交前全量自检 | `just check && just msrv` | 装好 `cargo-nextest`、`taplo`、`cargo-audit` |
 | 本地版端到端 53 项 | 起服务后 `just smoke` | 服务在 `127.0.0.1:8080` |
-| 前端 26 项真浏览器检查 | 起服务后 `just web-check` | 先跑一次 `npm ci --prefix tests/web` |
+| 前端 31 项真浏览器检查 | 起服务后 `just web-check` | 先跑一次 `npm ci --prefix tests/web` |
 | 链上单测（无需验证器） | `just chain-unit` | 装好 Solana / Anchor 工具链 |
 | 链上真机 15 项 | `just chain-test` | 同上，脚本自包含、自动清理 |
 | 慢测试（5 分钟超时长测） | `just chain-test-live` / `just test-live` | 默认跳过，只在需要时显式打开 |
@@ -177,7 +177,11 @@ nine-grid/
 │       ├── src/config.rs
 │       └── static/             # 无构建步骤：改完刷新就是新的
 │           ├── app.js          # 对局页入口，只做编排（ES module）
-│           ├── js/             # identity / net / sound / board / leaderboard
+│           ├── js/             # identity / net / sound / board / leaderboard / pwa
+│           ├── manifest.webmanifest  # 装到主屏的声明（start_url 用相对路径）
+│           ├── sw.js           # service worker：network-first，断网才回退缓存
+│           ├── icons/          # icon.svg 是唯一图形源，PNG 由 just images 渲染
+│           ├── og.png          # 分享卡片图，数字取自 facts.json
 │           └── chain/idl.json  # 链上 IDL，从 chain/target/idl 复制，随合约提交
 ├── migrations/
 │   ├── 0001_init.sql
@@ -436,6 +440,7 @@ just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI�
 | `js/board.js` | 九格骨架、视差、方向键，以及"这格能不能下" | 怎么落子、怎么判胜 |
 | `js/leaderboard.js` | 榜单怎么显示 | 怎么排名（服务端决定） |
 | `js/html.js` | 拼 HTML 时怎么转义 | 拼什么 |
+| `js/pwa.js` | 怎么注册 service worker | 缓存策略（在 `sw.js` 里） |
 | `app.js` | 谁在什么时候调用上面这些 | 具体实现 |
 | `player.js` | 战绩详情页怎么摆 | 战绩怎么算（服务端决定） |
 
@@ -460,13 +465,59 @@ just browser-e2e                 # 浏览器 E2E：模拟 Phantom 走真实 UI�
   和档案给出的 `played` 必须相等。这两条查询是分开写的，口径一旦漂移，
   用户会看到「榜上 5 局，点进去 3 局」。
 
-### 前端怎么验：26 项真浏览器检查
+### 装到主屏：PWA 三件套，且不牺牲「刷新就是新的」
+
+`manifest.webmanifest` + `sw.js` + `icons/` 让手机上「添加到主屏」之后全屏打开、没有地址栏 ——
+但仍然是「发个链接就能玩」，不需要去应用商店。
+
+缓存和「改完刷新就是新的」天生冲突，所以策略按请求类型分开：
+
+| 请求 | 策略 | 为什么 |
+|---|---|---|
+| 页面（导航） | 先问网络，3 秒没响应或失败才用缓存 | 在线时永远拿新的，只有断网才退化 |
+| css / js / 图标 | 同上 | 同上 |
+| `/api/**` | **完全不拦** | 缓存里拿一份旧棋盘比报错更糟：用户会以为自己的落子没生效 |
+| 其他（比如将来的 websocket） | 不接管 | 不猜 |
+
+三条值得记住的细节：
+
+- **不做 precache 清单。** 预缓存要维护「哪些文件」的名单，加个模块忘了写进去，
+  离线就缺一块；而名单本身又是第二份真相。改成「访问过就缓存」，名单由用户的实际路径决定。
+- **导航请求按路径缓存，丢掉 query。** `play.html?code=xxx` 每局都不一样，
+  按完整 URL 缓存会让缓存随着对局数量无限增长。
+- **只有改 `sw.js` 里的 `VERSION` 才清旧缓存。** 改业务代码不用动它 —— network-first 会拿新的。
+
+断网且从没缓存过时，返回一段内联说明页（「每一手都要服务器确认，离线时下不了」），
+而不是浏览器的恐龙页。那段 HTML 内联在 `sw.js` 里，因为它不能依赖任何外部资源。
+
+图标与分享图由 `just images`（`scripts/make-images.mjs`）生成，产物进仓库：
+图形只有**一个**源 `icons/icon.svg`（页面的 `<link rel="icon">` 直接指向它，7 个页面不再各内联一份），
+192 / 512 / maskable 三张 PNG 和 `og.png` 都从它渲染。`og.png` 上的数字取自 `facts.json`，
+所以测试数变了要重跑一次，否则分享卡片会一直写着旧数字。
+
+`og:image` 用相对路径 `./og.png`。某个平台要求绝对 URL 时改这一处即可 ——
+写死 Pages 的地址会让自建域名那边永久错。对局页也补了整组 og，因为分享的通常是房间链接。
+
+**子路径部署**：页面、模块、接口调用全部用相对路径（`./style.css`、`./api/games`），
+`js/net.js` 里用 `new URL("../", import.meta.url)` 推导 API 根。
+nginx 把站点挂在 `/game/` 下也能直接跑 —— 之前写的是 `/api/games` 这种根路径，挂子路径就全 404。
+
+微信内的两处具体处理：
+
+- `viewport` 带 `viewport-fit=cover`。不带的话 `env(safe-area-inset-*)` 在 iOS 上恒为 0，
+  后面的安全区适配等于没写。
+- `min-height` 用 `100dvh` 并保留 `100vh` 兜底。`100vh` 在 iOS 微信里包含地址栏高度，
+  页面比可视区高一截，底部按钮会被顶到屏幕外。
+  同理，`@media (max-width: 640px)` 里重写 `body { padding }` 时也要带上 `env(safe-area-inset-bottom)`
+  —— 整条简写一重写，最容易丢的就是底部那一段。
+
+### 前端怎么验：31 项真浏览器检查
 
 后端有三层防护（Rust 单测 / 53 项冒烟 / 链上 E2E），前端以前只有"改完看一眼"。
 这里真出过事：加滚动淡入导致无 JS 时整段空白、Pages 少拷一个文件 job 绿了线上 404、
 三个页面漏了 favicon 一直在打 404。这些都属于**页面能打开但坏在细节里**。
 
-所以 `scripts/web-check.mjs` 用真实浏览器走一遍用户会走的路，26 项真浏览器检查：
+所以 `scripts/web-check.mjs` 用真实浏览器走一遍用户会走的路，31 项真浏览器检查：
 
 | 组 | 验什么 |
 |---|---|

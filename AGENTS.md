@@ -55,10 +55,20 @@ just msrv           # 1.94 编译，保证 Cargo.toml 里的 rust-version 不是
 
 ```sh
 npm ci --prefix tests/web   # 只需第一次，或 lockfile 变动后
-just web-check              # 真浏览器走一遍，26 项
+just web-check              # 真浏览器走一遍，31 项
 ```
 
 `web-check` 失败会把截图落到 `tests/web/artifacts/`，先看图再猜原因。
+
+改了图标、配色或 `facts.json` 里的数字，还要重画分享图：
+
+```sh
+just images                 # 重渲染 icons/*.png 与 og.png，产物进仓库
+```
+
+图形只有 `static/icons/icon.svg` 一个源，别直接改 PNG —— 改了也不会有第二个人知道，
+下次 `just images` 就被覆盖回去。`og.png` 上的数字取自 `facts.json`，测试数变了必须重跑，
+否则分享卡片会一直写着旧数字，而没人会主动点开链接检查。
 
 按改动范围追加：
 
@@ -67,7 +77,8 @@ just web-check              # 真浏览器走一遍，26 项
 | `crates/core/**` | `just chain-unit && just lean-verify && just lean-compare` | core 被链上和 Lean 共用，改了要三方对齐 |
 | `chain/programs/**` | `just chain-unit`，改了指令再跑 `just chain-test` | 链上程序不进主 workspace CI，不跑发现不了 |
 | `crates/server/**` | 起服务后 `just smoke` | 53 项端到端检查覆盖真实 HTTP 行为 |
-| `crates/server/static/**` | 起服务后 `just web-check` | 26 项真实浏览器检查：入口、首访引导、错误态、功能闸门、资源 404 |
+| `crates/server/static/**` | 起服务后 `just web-check` | 31 项真实浏览器检查：入口、首访引导、错误态、功能闸门、PWA、资源 404 |
+| `static/icons/**`、`manifest.webmanifest`、`sw.js` | `just images` + `just web-check` | 图标尺寸与声明不符会装不进主屏，SW 没接管则缓存永远不生效 |
 | 动了钱包 / 链上 UI | `just browser-e2e` | 真钱包 UI 只有真环境能验，web-check 不替代它 |
 | `migrations/**` 或 `docs/AUDIT.md` 涉及项 | `just smoke` + 更新 `docs/AUDIT.md` 状态 | 审计发现的状态表要跟着动 |
 | `AGENTS.md` 的不变量章节 / `invariants.toml` | `just invariants-check` | 声明改了没登记、登记的门禁被摘掉，都会红 |

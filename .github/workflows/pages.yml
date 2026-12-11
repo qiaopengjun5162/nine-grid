@@ -25,6 +25,11 @@ on:
       - "crates/server/static/chain-archive.js"
       - "crates/server/static/style.css"
       - "crates/server/static/theme.js"
+      - "crates/server/static/manifest.webmanifest"
+      - "crates/server/static/sw.js"
+      - "crates/server/static/og.png"
+      - "crates/server/static/js/pwa.js"
+      - "crates/server/static/icons/**"
       - "crates/server/static/showcase.html"
       - "crates/server/static/chain/idl.json"
       - "crates/server/static/vendor/**"
@@ -51,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           SRC=crates/server/static
-          mkdir -p _site/chain _site/vendor
+          mkdir -p _site/chain _site/vendor _site/js _site/icons
           # 根是介绍页；链上版保留 /chain.html 供介绍页跳转
           cp "$SRC/index.html"  _site/index.html
           cp "$SRC/landing.css" _site/landing.css
@@ -67,6 +72,13 @@ jobs:
           cp "$SRC/chain-archive.js"   _site/chain-archive.js
           cp "$SRC/style.css"   _site/style.css
           cp "$SRC/theme.js"    _site/theme.js
+          # PWA：manifest、SW、图标、分享图。少一个，线上要么装不进主屏，要么分享卡片空白
+          cp "$SRC/manifest.webmanifest" _site/manifest.webmanifest
+          cp "$SRC/sw.js"      _site/sw.js
+          cp "$SRC/og.png"     _site/og.png
+          cp "$SRC/js/pwa.js"  _site/js/pwa.js
+          cp "$SRC/icons/"*.png _site/icons/
+          cp "$SRC/icons/icon.svg" _site/icons/icon.svg
           cp "$SRC/showcase.html" _site/showcase.html
           cp "$SRC/chain/idl.json" _site/chain/idl.json
           cp "$SRC/vendor/"*.mjs _site/vendor/
@@ -76,7 +88,7 @@ jobs:
 
           # 防「job 绿了但线上 404」：把根页面引用的每个本地资源都核对一遍
           missing=0
-          for f in style.css landing.css landing.js facts.json features.json features.js feature-gate.js feature-off.html chain.html chain-archive.html showcase.html theme.js chain/idl.json; do
+          for f in style.css landing.css landing.js facts.json features.json features.js feature-gate.js feature-off.html chain.html chain-archive.html showcase.html theme.js chain/idl.json manifest.webmanifest sw.js og.png js/pwa.js icons/icon.svg icons/icon-192.png icons/icon-512.png icons/maskable-512.png; do
             if [ ! -f "_site/$f" ]; then
               echo "::error::index.html 引用了 $f，但 _site 里没有"
               missing=1

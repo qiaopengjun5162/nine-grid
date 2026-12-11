@@ -1,9 +1,9 @@
 {
   "rust_tests": 71,
   "smoke": 53,
-  "web_checks": 26,
+  "web_checks": 31,
   "chain_tests": 15,
   "lean_theorems": 21,
   "boards": 19683,
-  "updated": "2026-12-01"
+  "updated": "2026-12-11"
 }

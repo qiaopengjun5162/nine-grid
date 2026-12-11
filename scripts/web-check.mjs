@@ -12,15 +12,13 @@
 // 用法：node scripts/web-check.mjs [--base-url http://127.0.0.1:8080]
 //      失败时把截图放到 tests/web/artifacts/。
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+
+import { launchBrowser } from "./lib/browser.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const require = createRequire(path.join(root, "tests/web/package.json"));
-const { chromium } = require("playwright-core");
 
 // ── 参数 ──
 const argv = process.argv.slice(2);
@@ -78,57 +76,11 @@ async function check(name, fn, page) {
 }
 
 // ── 浏览器：不下载，优先用本机已装的 Chrome / Chromium ──
-// CI（ubuntu-latest）自带 google-chrome，所以 channel 兜底也能跑。
-function browserCandidates() {
-  const out = [];
-  if (process.env.CHROME_PATH) out.push({ executablePath: process.env.CHROME_PATH });
-
-  const roots = [
-    path.join(os.homedir(), "Library/Caches/ms-playwright"),
-    path.join(os.homedir(), ".cache/ms-playwright"),
-    "/ms-playwright",
-  ];
-  const rels = [
-    "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-    "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-    "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
-    "chrome-linux/chrome",
-    "chrome-linux64/chrome",
-  ];
-  for (const dir of roots) {
-    let entries = [];
-    try {
-      entries = fs.readdirSync(dir);
-    } catch {
-      continue;
-    }
-    // 只看 chromium-*，chromium_headless_shell-* 跑不了有头截图
-    for (const name of entries.filter((n) => n.startsWith("chromium-")).sort().reverse()) {
-      for (const rel of rels) {
-        const bin = path.join(dir, name, rel);
-        if (fs.existsSync(bin)) out.push({ executablePath: bin });
-      }
-    }
-  }
-  out.push({ channel: "chrome" }, { channel: "chromium" }, { channel: "msedge" });
-  return out;
-}
-
-async function launch() {
-  const tries = [];
-  for (const opts of browserCandidates()) {
-    try {
-      return await chromium.launch({
-        args: ["--no-sandbox"],
-        ...(PROXY ? { proxy: { server: PROXY } } : {}),
-        ...opts,
-      });
-    } catch (err) {
-      tries.push(`  ${JSON.stringify(opts)} → ${String(err.message).split("\n")[0]}`);
-    }
-  }
-  throw new Error(`找不到可用浏览器。安装 Chrome 或设 CHROME_PATH 后重试：\n${tries.join("\n")}`);
-}
+// 候选顺序与启动细节在 scripts/lib/browser.mjs：make-images 也要用同一份，
+// 两处各写一遍必然漂移（一边补了 Windows 路径，另一边不知道）。
+// proxy 只作用于浏览器进程，不走环境变量 —— 环境变量会被 page 里的 fetch 继承，
+// 把本地 127.0.0.1:8080 的请求也代理走，测试会以最难查的方式失败。
+const launch = () => launchBrowser({ proxy: PROXY });
 
 // 每个页面收集 JS 错误：白屏、undefined 引用这类问题只会在这里冒出来
 function watchErrors(page) {
@@ -305,9 +257,15 @@ try {
       eq(n, 9, "棋盘格数");
     }, first.page);
 
-    await check("对局页：手机宽度没有横向溢出", async () => {
+    await check("对局页：手机宽度没有横向溢出，底部留出安全区", async () => {
       const { scroll, client } = await overflowOf(first.page);
       assert(scroll <= client + 1, `scrollWidth ${scroll} > clientWidth ${client}`);
+      // 对局页底部是操作区，iPhone 的 Home 指示条会压在上面。
+      // 手机视口下 style.css 收到 64px（桌面 80），安全区再往上加（headless 下 inset 为 0）。
+      const pad = await first.page.evaluate(() =>
+        parseFloat(getComputedStyle(document.body).paddingBottom),
+      );
+      assert(pad >= 64, `body 底部内边距只有 ${pad}px，底部按钮会被 Home 条压住`);
     }, first.page);
 
     await check("对局页：无 JS 报错", async () => {
@@ -416,6 +374,116 @@ try {
       assert(await profile.page.isVisible("#pl-error"), "错误说明不可见");
     }, profile.page);
 
+  }
+
+  // ═══ D3. PWA：能"添加到主屏"，且断网不是白屏 ═══
+  // 这几项都刻意比"文件返回 200"再深一层：
+  //   · manifest 解析失败 / 图标尺寸与声明不符 → 装不进主屏，页面却毫无异样
+  //   · SW 注册了但没接管 → 缓存永远不生效，只有真断网才发现
+  //   · og:image 尺寸不对 → 分享卡片是空白，而没人会自己去点开链接看
+  {
+    const pwa = await newPage(browser);
+    const page = pwa.page;
+    await page.goto(`${BASE}/index.html`, { waitUntil: "networkidle" });
+
+    await check("PWA：manifest 能解析，图标实际尺寸与声明一致", async () => {
+      const data = await page.evaluate(async () => {
+        const res = await fetch("./manifest.webmanifest");
+        if (!res.ok) return { status: res.status };
+        const manifest = await res.json();
+        const icons = [];
+        for (const icon of manifest.icons ?? []) {
+          const r = await fetch(icon.src);
+          if (!r.ok) {
+            icons.push({ src: icon.src, status: r.status });
+            continue;
+          }
+          const bitmap = await createImageBitmap(await r.blob());
+          icons.push({ src: icon.src, w: bitmap.width, h: bitmap.height, sizes: icon.sizes });
+        }
+        return { status: res.status, manifest, icons };
+      });
+      eq(data.status, 200, "manifest 状态码");
+      eq(data.manifest.display, "standalone", "display");
+      eq(data.manifest.start_url, "./", "start_url 必须是相对路径，否则子路径部署会跑偏");
+      eq(data.manifest.theme_color, "#efe4d0", "theme_color");
+      assert((data.manifest.icons ?? []).length >= 3, "icons 少于 3 个（192 / 512 / maskable）");
+      for (const icon of data.icons) {
+        assert(icon.w, `图标取不到：${icon.src} → ${icon.status}`);
+        // 声明写 192x192、实际是 128x128，浏览器会静默拒绝安装
+        eq(`${icon.w}x${icon.h}`, icon.sizes, `${icon.src} 实际尺寸与声明不符`);
+      }
+    }, page);
+
+    // 首次加载时 SW 可能还在 activating；claim 之后 controller 才有值
+    await page.evaluate(async () => {
+      if ("serviceWorker" in navigator) await navigator.serviceWorker.ready;
+    });
+    await page.reload({ waitUntil: "networkidle" });
+
+    await check("PWA：service worker 真的注册并接管了页面", async () => {
+      const state = await page.evaluate(() => ({
+        supported: "serviceWorker" in navigator,
+        controller: !!navigator.serviceWorker.controller,
+      }));
+      assert(state.supported, "浏览器不支持 service worker");
+      assert(state.controller, "SW 注册了但没有接管页面，缓存不会生效");
+    }, page);
+
+    await check("PWA：分享图是 1200×630 的真图", async () => {
+      const info = await page.evaluate(async () => {
+        const meta = document.querySelector('meta[property="og:image"]');
+        if (!meta) return { missing: true };
+        const res = await fetch(meta.content);
+        if (!res.ok) return { status: res.status, src: meta.content };
+        const bitmap = await createImageBitmap(await res.blob());
+        return { status: res.status, w: bitmap.width, h: bitmap.height };
+      });
+      assert(!info.missing, "页面没有 og:image");
+      eq(info.status, 200, `og 图取不到：${info.src}`);
+      eq(`${info.w}x${info.h}`, "1200x630", "og 图尺寸不对，微信卡片会被裁");
+    }, page);
+
+    await check("PWA：微信内适配的三个前提都在", async () => {
+      const got = await page.evaluate(() => {
+        const vp = document.querySelector('meta[name="viewport"]')?.content ?? "";
+        return {
+          cover: vp.includes("viewport-fit=cover"),
+          dvh: CSS.supports("min-height", "100dvh"),
+          safe: CSS.supports("padding-bottom", "calc(1px + env(safe-area-inset-bottom))"),
+        };
+      });
+      // 少了 viewport-fit=cover，env(safe-area-*) 在 iOS 上恒为 0，适配等于没写。
+      // 具体留多少是每页自己的设计值（介绍页全幅 0、对局页 80+），不在这里统一断。
+      assert(got.cover, "viewport 缺 viewport-fit=cover");
+      assert(got.dvh, "这个浏览器不支持 dvh，换一个再测");
+      assert(got.safe, "CSS 不认 env()");
+    }, page);
+
+    // 断网能用，是 SW 唯一的意义。这一项在独立 context 里做（会关掉整个上下文的网络），
+    // 而且故意不恢复网络就断言 —— 页面必须是在断网状态下渲染出来的。
+    const off = await newPage(browser);
+    await off.page.goto(`${BASE}/index.html`, { waitUntil: "networkidle" });
+    await off.page.evaluate(async () => {
+      if ("serviceWorker" in navigator) await navigator.serviceWorker.ready;
+    });
+    await off.page.reload({ waitUntil: "networkidle" });
+
+    await check("PWA：断网后仍能打开真页面，不是白屏", async () => {
+      await off.context.setOffline(true);
+      await off.page.reload({ waitUntil: "domcontentloaded" });
+      const state = await off.page.evaluate(() => ({
+        ambient: !!document.querySelector(".ambient"),
+        chars: (document.body.innerText || "").trim().length,
+      }));
+      // .ambient 只有真页面才有；SW 的兜底离线页没有它
+      assert(
+        state.ambient || state.chars > 0,
+        "断网后页面完全空白 —— SW 既没缓存页面，也没给出兜底说明",
+      );
+      assert(state.ambient, "断网后拿到的是兜底页而不是缓存页面：说明 SW 从来没写进缓存");
+      await off.context.setOffline(false);
+    }, off.page);
   }
 
   // ═══ E. 功能闸门 ═══

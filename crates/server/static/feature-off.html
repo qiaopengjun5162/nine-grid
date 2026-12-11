@@ -2,11 +2,17 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#efe4d0">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="九宫棋">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <title>这个功能还没开放 · 九宫棋</title>
   <meta name="description" content="九宫棋的功能开关状态：链上对局暂未开放。">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236b4e35'/%3E%3Cg stroke='%23e3c396' stroke-width='2' opacity='0.85'%3E%3Cpath d='M22 10v44M42 10v44M10 22h44M10 42h44'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='6' fill='none' stroke='%23e3c396' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <style>
     :root {
       --paper: #efe4d0;
@@ -22,10 +28,14 @@
     body {
       margin: 0;
       min-height: 100vh;
+      /* 同 style.css：iOS 微信里 100vh 会把地址栏算进去 */
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 36px 16px;
+      /* 简写顺序是 上 右 下 左：右侧用 inset-right，左侧用 inset-left，别写反 */
+      padding: 36px max(16px, env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
       background: radial-gradient(circle at 20% 0%, #f7eddb, var(--paper) 60%);
       color: var(--ink);
       font-family: "Heiti SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -117,6 +127,7 @@
       color: var(--ink);
     }
   </style>
+  <script src="./js/pwa.js" defer></script>
 </head>
 <body>
   <main class="card">

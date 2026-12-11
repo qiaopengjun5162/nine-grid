@@ -34,10 +34,16 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
+  /* 100vh 在 iOS 微信里把地址栏高度也算进去，页面会比可视区高一截，
+     底部的按钮被顶到屏幕外。dvh 跟着可视区走；不支持的浏览器忽略第二行。 */
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
-  padding: 36px 16px 80px;
+  /* 左右让开横屏刘海，底部让开 Home 指示条。
+     env() 要生效，各页的 viewport 必须带 viewport-fit=cover，已统一加上。 */
+  padding: 36px max(16px, env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
   color: var(--ink);
   font-family: ui-sans-serif, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -805,7 +811,12 @@ button:disabled { cursor: default; }
 /* ── 小屏 ── */
 @media (max-width: 640px) {
   :root { --tilt-x: 14deg; }
-  body { padding: 24px 14px 64px; }
+  /* 手机宽度下的收紧版：内边距变小，但系统安全区不能跟着丢 ——
+     这里重写整条 padding 简写，最容易被忘掉的就是底部那一段。 */
+  body {
+    padding: 24px max(14px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+  }
   h1 { font-size: 29px; }
   .panel { padding: 18px; }
   .board { gap: 10px; padding: 10px; }

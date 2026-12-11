@@ -23,12 +23,20 @@
 body.landing {
   display: block;
   padding: 0;
+  /* 全幅页面自己管内边距，这里只补系统安全区：
+     横屏时刘海会盖住 .wrap 的 24px，底部 Home 条会盖住 footer。
+     用 longhand 而不重写 padding 简写，免得把上面的 0 又覆盖回去。 */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .wrap {
   width: min(1080px, 100%);
   margin: 0 auto;
-  padding: 0 24px;
+  /* 横屏刘海下 24px 不够，让开安全区 */
+  padding-left: max(24px, env(safe-area-inset-left));
+  padding-right: max(24px, env(safe-area-inset-right));
 }
 
 /* ── 页头 ── */

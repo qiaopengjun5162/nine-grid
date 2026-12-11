@@ -2,13 +2,19 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#efe4d0">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="九宫棋">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <title>链上棋谱馆 · 九宫棋</title>
   <!-- 相对路径：本地根路径与 GitHub Pages 子路径（/nine-grid/）下都能加载 -->
   <link rel="stylesheet" href="./style.css">
 
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236b4e35'/%3E%3Cg stroke='%23e3c396' stroke-width='2' opacity='0.85'%3E%3Cpath d='M22 10v44M42 10v44M10 22h44M10 42h44'/%3E%3C/g%3E%3Ccircle cx='22' cy='22' r='6' fill='none' stroke='%23e3c396' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <!--
     只读页面：不需要钱包、不需要签名，也不需要后端。
     Anchor 只用来做账户解码与指令解码，因此仍然要加载 web3.js。
@@ -36,6 +42,7 @@
       }
     } catch (e) { /* 隐私模式下忽略 */ }
   </script>
+  <script src="./js/pwa.js" defer></script>
 </head>
 <body>
   <div class="ambient" aria-hidden="true">

@@ -194,7 +194,8 @@ function seekPly(ply) {
 }
 
 async function fetchView(code) {
-  const res = await fetch(`/api/games/${encodeURIComponent(code)}`);
+  // 相对路径：挂在 /game/ 之类前缀下时，根路径会打到别处
+  const res = await fetch(`./api/games/${encodeURIComponent(code)}`);
   if (!res.ok) throw new Error(res.status === 404 ? "这局棋不存在" : `读取失败（${res.status}）`);
   return res.json();
 }

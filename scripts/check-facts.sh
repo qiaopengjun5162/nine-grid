@@ -3,7 +3,7 @@
 # 这个脚本把 facts.json 和仓库实际数出来的数字对一遍，不一致就退出 1。
 #
 #   bash scripts/check-facts.sh            # 单元测试 + 定理 + 棋盘（不启动服务）
-#   bash scripts/check-facts.sh --smoke    # 额外跑 45 项冒烟（需要服务已在跑）
+#   bash scripts/check-facts.sh --smoke    # 额外跑冒烟并核项数（需要服务已在跑）
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -60,53 +60,9 @@ if [ "${1:-}" = "--smoke" ]; then
   fi
 fi
 
-echo "== 对账：文档口径 =="
-# facts.json 只解决了「介绍页」的数字，README / AUDIT / og:description 里还各写了一份，
-# 已经漂移过好几次（44/45、11/15）。这里把「N 项测试」「N 项冒烟」「N 条定理」
-# 这类句式也一起对一遍。历史上的增量叙述（如「从 42 项增到 44 项」）不该被改写，
-# 在那一行写 facts:historical 即可豁免。
-python3 - "$FACTS" "$ROOT" <<'PY'
-import json, pathlib, re, sys
-
-facts = json.load(open(sys.argv[1]))
-root = pathlib.Path(sys.argv[2])
-patterns = [
-    (re.compile(r'(\d+)\s*项冒烟'), "smoke"),
-    (re.compile(r'(\d+)\s*项端到端'), "smoke"),
-    (re.compile(r'端到端\s*(\d+)\s*项'), "smoke"),
-    (re.compile(r'(\d+)\s*项测试'), "rust_tests"),
-    (re.compile(r'(\d+)\s*项真浏览器检查'), "web_checks"),
-    (re.compile(r'(\d+)\s*项真实浏览器检查'), "web_checks"),
-    (re.compile(r'(\d+)\s*条定理'), "lean_theorems"),
-]
-targets = [root / "README.md", root / "AGENTS.md"]
-targets += sorted((root / "docs").glob("*.md"))
-targets += sorted((root / "crates/server/static").glob("*.html"))
-
-bad, seen = [], 0
-for path in targets:
-    if not path.is_file():
-        continue
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if "facts:historical" in line:
-            continue
-        for pattern, key in patterns:
-            for match in pattern.finditer(line):
-                seen += 1
-                if int(match.group(1)) != facts[key]:
-                    rel = path.relative_to(root)
-                    bad.append(f"{rel}:{lineno} 写 {match.group(1)}，facts.json={facts[key]}（{key}）")
-
-if bad:
-    for item in bad:
-        print(f"  ✗ {item}")
-    print("  提示：把数字改成 facts.json 的值；确属历史叙述的行加 facts:historical")
-    sys.exit(1)
-print(f"  ✓ {'文档口径':14} {seen} 处一致")
-PY
-if [ $? -ne 0 ]; then
-  FAIL=1
-fi
+# 文档口径的规则只有一份实现：自己再去解析一遍就等于第二个真相。
+# 那个脚本带 --selftest，自己证明「数字写错时它真的会红」。
+bash "$ROOT/scripts/check-doc-facts.sh" --root "$ROOT" || FAIL=1
 
 if [ "$FAIL" -eq 0 ]; then
   echo "介绍页数字与仓库一致。"

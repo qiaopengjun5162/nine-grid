@@ -20,6 +20,34 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # 结构门禁单独成一个秒级 job：它不依赖 Rust 编译、不依赖 Postgres，
+  # 数字写错、文档死链、依赖方向反了，应该在一分钟内就红，而不是等 e2e 跑完。
+  gates:
+    name: gates（自证 + 结构门禁）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # 先证明门禁真的会红，再用它的绿色当证据。一个永远退 0 的门禁和正确的一样绿。
+      - name: 门禁自证（造越界样本）
+        run: |
+          bash scripts/check-doc-facts.sh --selftest
+          bash scripts/check-links.sh --selftest
+          bash scripts/check-arch.sh --selftest
+          bash scripts/check-invariants.sh --selftest
+
+      - name: 文档口径（数字漂移）
+        run: bash scripts/check-doc-facts.sh
+
+      - name: crate 依赖方向
+        run: bash scripts/check-arch.sh
+
+      - name: 文档链接与锚点
+        run: bash scripts/check-links.sh
+
+      - name: 项目不变量
+        run: bash scripts/check-invariants.sh
+
   fmt:
     name: fmt（rustfmt + taplo）
     runs-on: ubuntu-latest

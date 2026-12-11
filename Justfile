@@ -10,8 +10,8 @@ run:
 db:
     createdb nine_grid
 
-# 主 workspace 的全量检查（对应 ci.yml 里 fmt/clippy/test/audit 四条；e2e、chain、lean 另有目标）
-check: fmt-check toml-check clippy test audit features-check facts-check
+# 主 workspace 的全量检查（含仓库自身的结构门禁；e2e / chain / lean 另有目标）
+check: fmt-check toml-check clippy test audit features-check facts-check arch-check links-check invariants-check
 
 fmt:
     cargo fmt
@@ -49,13 +49,32 @@ smoke:
 facts-check:
     bash scripts/check-facts.sh
 
-# 连同 45 项冒烟一起对账（需要服务已在跑）
+# 连同冒烟一起对账（需要服务已在跑）
 facts-check-full:
     bash scripts/check-facts.sh --smoke
 
 # 功能开关对账：features.json 是唯一真相，页面标记不能漏 hidden
 features-check:
     bash scripts/check-features.sh
+
+# crate 依赖方向：core 不许反向依赖 server/bot，新 crate 必须登记
+arch-check:
+    bash scripts/check-arch.sh
+
+# 文档链接：README / AGENTS / docs 里的相对路径与 #锚点必须真的存在
+links-check:
+    bash scripts/check-links.sh
+
+# 项目不变量：AGENTS.md 的声明 ↔ invariants.toml 的登记 ↔ 真的挂在 check 上的门禁
+invariants-check:
+    bash scripts/check-invariants.sh
+
+# 三道门禁各自证明「数字/链接/符号写错时它真的会红」。红了先修门禁，别绕过。
+gates-selftest:
+    bash scripts/check-doc-facts.sh --selftest
+    bash scripts/check-links.sh --selftest
+    bash scripts/check-arch.sh --selftest
+    bash scripts/check-invariants.sh --selftest
 
 # 首次使用先 `npm ci --prefix tests/web`；失败截图落在 tests/web/artifacts/
 # 前端冒烟：真浏览器走一遍介绍页 / 对局页 / 错误态 / 功能闸门（需要服务在跑）
